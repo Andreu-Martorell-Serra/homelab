@@ -12,7 +12,9 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > serveis (Portfolio, FlappyBird, CaptionIt, AdGuard Home, Uptime Kuma,
 > Homepage i els existents) és a [`PENDENTS.md`](PENDENTS.md). Les
 > optimitzacions proposades (encara no aplicades) són a
-> [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md).
+> [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md). El que es pot deixar
+> preparat abans de tenir la Raspberry Pi és a
+> [`ABANS_DE_LA_RASPBERRY.md`](ABANS_DE_LA_RASPBERRY.md).
 
 ## 0. Assumpcions i valors a inserir
 
@@ -109,19 +111,53 @@ a `lv_docker`/un LV propi. La microSD de 64 GB es munta a `/mnt/backup-sd`
 (`ext4`, `noatime`, `nofail`) per a restic. No es fan servir particions de swap
 a la SD; swap opcional a NVMe o zram.
 
-### RAM (8 GB) — pressupost orientatiu
+### RAM (8 GB) — pressupost actualitzat (ara + futur)
 
-| Servei | `mem_limit` | Notes |
-| --- | --- | --- |
-| Sistema + Docker + UFW/Fail2ban | ~0,7 GB | reservat |
-| Caddy | 256 MB | ~60–120 MB reals |
-| FileBrowser | 256 MB | ~50–120 MB |
-| Samba + NFS | 256 MB + 256 MB | càrrega baixa |
-| Barcodes (Java) | 512 MB | `MaxRAMPercentage=75` |
-| DRAWINGS app + MySQL | 768 MB + 1 GB | pot créixer segons ús |
-| Apache/PHP per client | 256 MB cadascun | aïllat per projecte |
-| Tomcat (plantilla) | 768 MB | WAR Java |
-| Marge lliure | ~3 GB | càrrega, builds, pàgines de cache |
+Els valors són **límits** (`mem_limit`) i **consum real estimat**; el consum
+normal és inferior als límits. Els serveis marcats com a *futur* encara no
+estan implementats al compose (vegeu [`PENDENTS.md`](PENDENTS.md)).
+
+| Component | Estat | `mem_limit` | Consum real ~0 trànsit |
+| --- | --- | --- | --- |
+| Sistema + Docker + UFW/Fail2ban | ara | ~0,7 GB (reservat) | 0,45–0,6 GB |
+| Caddy | ara | 256 MB | 30–50 MB |
+| FileBrowser | ara | 256 MB | 15–30 MB |
+| Samba | ara | 256 MB | 25–40 MB |
+| NFS | ara | 256 MB | 15–30 MB |
+| Barcodes (Java) | ara | 512 MB | 250–400 MB |
+| DRAWINGS app | ara | 768 MB | 300–450 MB |
+| DRAWINGS MySQL | ara | 1 GB | 350–550 MB |
+| SerraSport | ara | 256 MB | 10–25 MB |
+| Portfolio | futur (preparat) | 128 MB | 10–25 MB |
+| FlappyBird | futur | 128 MB | 15–35 MB |
+| CaptionIt web | futur | 128 MB | 10–25 MB |
+| CaptionIt PostgREST | futur | 128 MB | 15–30 MB |
+| CaptionIt SSE | futur | 128–256 MB | 40–80 MB |
+| CaptionIt PostgreSQL | futur | 768 MB–1 GB | 100–180 MB |
+| AdGuard Home | futur | 256 MB | 40–80 MB |
+| Uptime Kuma | futur | 256 MB | 120–200 MB |
+| Homepage | futur | 256 MB | 120–220 MB |
+| docker-socket-proxy (opcional) | futur | 32–64 MB | 10–20 MB |
+| Plantilles Apache/PHP i Tomcat | opcional | 256 MB + 768 MB | no engegar amb la resta |
+
+**Totals orientatius (amb tots els serveis nous i Portfolio/FlappyBird):**
+
+| Escenari | RAM |
+| --- | --- |
+| Límits totals (incl. SO ~0,7 GB) | ~6,4–6,8 GB |
+| Consum real amb **0 trànsit** | ~2,0–3,1 GB (típic ~2,5 GB) |
+| Consum real amb **poc trànsit** | ~2,8–4,4 GB (típic ~3,6 GB) |
+| Consum real amb **10 usuaris simultanis per app** | ~3,9–5,9 GB (típic ~4,5–5 GB) |
+
+- Amb 10 usuaris simultanis per aplicació el límit real serà la CPU (4 nuclis)
+  i la xarxa, no la RAM; els serveis més pesats (DRAWINGS+MySQL, CaptionIt) poden
+  tocar els límits.
+- Els **pics de build** (npm/Maven/Docker build) són puntuals i només passen en
+  desplegar o actualitzar; no es recompila en reiniciar. Fer els builds d'un a un.
+- Les optimitzacions pendents (poden baixar el consum real a ~3,5–4,5 GB en
+  l'escenari de 10 usuaris) són a
+  [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md).
+- Recomanat: zram/swap al NVMe (mai a la microSD) com a coixí davant pics.
 
 ## 2. Projectes en aquest directori (inventari)
 
@@ -132,12 +168,15 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 | `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` (llest) |
 | `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` (llest) |
 | `SerraSport` | Web estàtica Vite | `compose/apps/serrasport.yml` (build previ) |
-| `Portfolio` | HTML/CSS/JS estàtic | `compose/apps/portfolio.yml` (opcional) |
+| `Portfolio` | HTML/CSS/JS estàtic | `compose/apps/portfolio.yml` + `35-portfolio.caddy.disabled` (preparat; cal activar perfil `sites` i renombrar el `.caddy`) |
 | `Template-SpringBoot` | Plantilla Spring Boot + MySQL | Copiar patró de DRAWINGS quan es personalitzi |
 | `Template-vite` | Plantilla Vite/Tailwind | Igual que SerraSport quan es personalitzi |
-| `CaptionIt` | Postgres/PostgREST/SSE/Vite dev | **No llesta per producció** (CORS i URLs hardcodejades a localhost); no inclosa |
-| `FlappyBird` | Joc Godot | No és servei web; no es desplega |
+| `CaptionIt` | Postgres/PostgREST/SSE/Vite dev | **No llesta per producció** (CORS i URLs hardcodejades a localhost); pendent d'adaptar (vegeu `PENDENTS.md`) |
+| `FlappyBird` | Joc Godot amb export web estàtic | Export a `Games/FlappyBird-Web.zip`; pendent de servir-lo com a web estàtica |
 | `Andreu-Martorell-Serra` | README de perfil | No es desplega |
+| AdGuard Home | DNS/bloqueig LAN (servei nou) | Pendent d'implementar |
+| Uptime Kuma | Monitoratge i alertes (servei nou) | Pendent d'implementar |
+| Homepage | Panell d'inici (servei nou) | Pendent d'implementar |
 
 ## 3. Estructura de carpetes
 
@@ -178,6 +217,9 @@ homelab/
 ├── scripts/                      # Bootstrap, secrets, alta domini, backup, restore, check
 ├── backups/restic-excludes.txt
 ├── docs/                         # Arquitectura, instal·lació, backups, checklist
+├── PENDENTS.md                   # Requisits i decisions per activar tots els serveis
+├── OPTIMITSACIO_PENDENT.md       # Optimitzacions proposades (encara no aplicades)
+├── ABANS_DE_LA_RASPBERRY.md      # Tasques possibles abans de tenir la Raspberry Pi
 └── .env.example
 ```
 
@@ -200,8 +242,15 @@ sudo /opt/homelab/scripts/healthcheck.sh
 Apliqueu després seguretat d'host (`docs/install.md` fases 2–3) i activeu els
 timers de DDNS i backups (`systemd/`).
 
+> **Nota:** els `build` de les imatges pròpies es fan una vegada en desplegar o
+> quan s'actualitza codi/imatges; reiniciar contenidors o la Pi no recompila res.
+> No engegueu les plantilles Apache/PHP i Tomcat alhora que la resta de serveis.
+
 ## 5. Documentació
 
+- [`PENDENTS.md`](PENDENTS.md) — estat i requisits per tenir tots els serveis actius.
+- [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md) — optimitzacions pendents de RAM, CPU i I/O.
+- [`ABANS_DE_LA_RASPBERRY.md`](ABANS_DE_LA_RASPBERRY.md) — què es pot deixar preparat abans de tenir la Raspberry Pi.
 - [`docs/architecture.md`](docs/architecture.md) — flux multidomini, DDNS, xarxes, disc i RAM, CGNAT.
 - [`docs/install.md`](docs/install.md) — pla per fases (NVMe, seguretat, Docker, proxy+TLS, Apache/Tomcat, NAS).
 - [`docs/backup-restore.md`](docs/backup-restore.md) — restic a microSD, retenció i recuperació.
