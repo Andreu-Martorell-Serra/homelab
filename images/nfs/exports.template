@@ -1,0 +1,4 @@
+# Exportació NFSv4 del NAS — __LAN_CIDR__ es substitueix per LAN_CIDR.
+# all_squash + anonuid/anongid fan que tots els fitxers quedin com a 'nas'.
+# fsid=0 converteix /srv/nas en l'arrel NFSv4 (els clients munten server:/).
+/srv/nas __LAN_CIDR__(rw,sync,no_subtree_check,root_squash,all_squash,anonuid=__PUID__,anongid=__PGID__,fsid=0,insecure)

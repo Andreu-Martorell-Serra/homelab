@@ -1,0 +1,15 @@
+# Exclusions restic (patrons restic/gitignore)
+# Estat cru de MySQL: la còpia consistent és el dump SQL
+/srv/homelab/drawings/mysql/**
+# La contrasenya del repo restic no s'hi ha de guardar a dins
+/etc/homelab/restic-password
+# Logs i cau
+/var/log/**
+/var/cache/**
+/var/lib/docker/**
+**/node_modules/**
+**/.git/**
+**/target/**
+**/dist/cache/**
+*.tmp
+*.log

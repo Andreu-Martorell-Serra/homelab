@@ -1,0 +1,40 @@
+services:
+  apache-php:
+    # Plantilla per a un projecte/client PHP o estàtic amb Apache propi.
+    # Copia-la a compose/apps/<client>.yml amb noms i xarxa propis.
+    image: php:8.3-apache-bookworm
+    container_name: homelab-apache-php
+    profiles: ["templates"]
+    restart: unless-stopped
+    networks:
+      - edge
+      - apache_backend
+    volumes:
+      - ${HOMELAB_DIR}/images/apache/apache-hardening.conf:/etc/apache2/conf-enabled/99-homelab.conf:ro
+      - ${HOMELAB_DIR}/images/apache/php.ini:/usr/local/etc/php/conf.d/99-homelab.ini:ro
+      - ${HOMELAB_DIR}/sites/template:/var/www/html:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/apache2
+      - /var/lock/apache2
+      - /var/lib/php/sessions
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

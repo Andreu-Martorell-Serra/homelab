@@ -1,0 +1,52 @@
+# Caddyfile global — Raspberry Pi 5 homelab
+# Els dominis propis surten de variables d'entorn (.env via compose/proxy.yml).
+# Els dominis de clients viuen com a fitxers independents a sites/*.caddy.
+
+{
+	email {$ACME_EMAIL}
+
+	# No exposem l'admin API fora del contenidor: escolta només localhost:2019.
+	# Per recarregar: docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+
+	servers {
+		timeouts {
+			read_body 30s
+			read_header 15s
+			write 120s
+			idle 2m
+		}
+	}
+
+	# Un únic logger/writer compartit per tots els llocs (evita diversos
+	# escriptors concurrents sobre el mateix fitxer). Els llocs fan `log common`
+	# via l'snippet (log_common).
+	log common {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 168h
+		}
+		format json
+	}
+}
+
+# Capçaleres de seguretat comuns a tots els llocs.
+(security_headers) {
+	header {
+		-Server
+		-X-Powered-By
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Strict-Transport-Security "max-age=31536000"
+	}
+}
+
+# Log d'accés JSON compartit (el writer es defineix a les opcions globals).
+(log_common) {
+	log common
+}
+
+# Un fitxer .caddy per domini/servei o client. Els .example/.disabled s'ignoren.
+import /etc/caddy/sites/*.caddy

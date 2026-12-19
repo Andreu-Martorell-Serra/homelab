@@ -1,0 +1,10 @@
+[Unit]
+Description=Update deSEC/DuckDNS dynamic DNS records
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homelab/scripts/ddns-update.sh
+Environment=DDNS_ENV_FILE=/etc/homelab/ddns.env
+TimeoutStartSec=60

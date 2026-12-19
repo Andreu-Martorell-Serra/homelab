@@ -1,0 +1,42 @@
+services:
+  portfolio:
+    # Opcional: activa el perfil "sites" (o afegeix-lo a COMPOSE_PROFILES)
+    # i copia proxy/sites/35-portfolio.caddy.disabled -> .caddy
+    image: php:8.3-apache-bookworm
+    container_name: homelab-portfolio
+    profiles: ["sites"]
+    restart: unless-stopped
+    networks:
+      - edge
+    volumes:
+      - ${HOMELAB_DIR}/images/apache/apache-hardening.conf:/etc/apache2/conf-enabled/99-homelab.conf:ro
+      - ${HOMELAB_DIR}/images/apache/php.ini:/usr/local/etc/php/conf.d/99-homelab.ini:ro
+      # Només els fitxers públics (no exposem README, LICENSE ni .git)
+      - ${APPS_DIR}/Portfolio/index.html:/var/www/html/index.html:ro
+      - ${APPS_DIR}/Portfolio/script.js:/var/www/html/script.js:ro
+      - ${APPS_DIR}/Portfolio/styles.css:/var/www/html/styles.css:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/apache2
+      - /var/lock/apache2
+      - /var/lib/php/sessions
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

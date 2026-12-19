@@ -1,0 +1,9 @@
+# Portfolio (opcional). Per activar-lo:
+#   1) afegeix el perfil "sites" a COMPOSE_PROFILES (.env)
+#   2) renombra aquest fitxer a 35-portfolio.caddy
+#   3) valida i recarrega Caddy
+{$PORTFOLIO_DOMAIN} {
+	import security_headers
+	import log_common
+	reverse_proxy portfolio:80
+}

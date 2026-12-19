@@ -1,0 +1,38 @@
+name: homelab
+
+# Orquestrador modular. Cada mòdul és un fitxer independent a compose/.
+# Els perfils (COMPOSE_PROFILES a .env) decideixen quins serveis s'aixequen.
+include:
+  - compose/proxy.yml
+  - compose/filebrowser.yml
+  - compose/nas-samba.yml
+  - compose/nas-nfs.yml
+  - compose/apps/barcodes.yml
+  - compose/apps/drawings.yml
+  - compose/apps/serrasport.yml
+  - compose/apps/portfolio.yml
+  - compose/templates/apache-php.yml
+  - compose/templates/tomcat.yml
+
+networks:
+  # Ingress: només Caddy i contenidors publicats. internal => sense egress.
+  edge:
+    name: homelab_edge
+    internal: true
+
+  # Egress: només Caddy (ACME/Let's Encrypt, OCSP, DNS extern).
+  egress:
+    name: homelab_egress
+
+  # Xarxes internes per projecte (BD/serveis de suport mai a 'edge').
+  drawings_backend:
+    name: homelab_drawings_backend
+    internal: true
+
+  apache_backend:
+    name: homelab_apache_backend
+    internal: true
+
+  tomcat_backend:
+    name: homelab_tomcat_backend
+    internal: true

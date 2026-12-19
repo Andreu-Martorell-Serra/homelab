@@ -1,0 +1,6 @@
+# Plantilla Tomcat (perfil "templates"). Copia a .caddy per activar-la.
+{$TOMCAT_TEMPLATE_DOMAIN:tomcat.example.com} {
+	import security_headers
+	import log_common
+	reverse_proxy tomcat:8080
+}

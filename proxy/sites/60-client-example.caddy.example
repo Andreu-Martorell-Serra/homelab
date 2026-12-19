@@ -1,0 +1,15 @@
+# Exemple d'alta de domini de client.
+# Copia a proxy/sites/60-client-<nom>.caddy, canvia el domini i l'upstream,
+# valida i recarrega Caddy (vegeu docs/new-client-domain.md).
+#
+# Requisits: el DNS del client (A/CNAME) apunta a la IP pública/DDNS,
+# port 80 obert per HTTP-01 i el contenidor a la xarxa 'edge' amb nom únic.
+
+client.example.com, www.client.example.com {
+	import security_headers
+	import log_common
+
+	reverse_proxy apache-client:80
+	# Per a un backend Java/Tomcat: reverse_proxy tomcat-client:8080
+	# Per a una API: reverse_proxy api-client:3000
+}

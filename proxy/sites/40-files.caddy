@@ -1,0 +1,16 @@
+# FileBrowser (accés web al NAS) — només HTTPS a través de Caddy.
+# No publica cap port; la contrasenya forta i el login són de FileBrowser.
+# Fail2ban bloqueja IPs amb 401/403 repetits a /api/login.
+{$FILES_DOMAIN} {
+	import security_headers
+	import log_common
+
+	# No indexació per cercadors
+	header X-Robots-Tag "noindex, nofollow"
+
+	reverse_proxy filebrowser:8080 {
+		header_up X-Real-IP {remote_host}
+		# Desactiva buffering per a descàrregues/streams grans
+		flush_interval -1
+	}
+}

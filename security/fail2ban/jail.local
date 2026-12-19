@@ -1,0 +1,36 @@
+# Fail2ban homelab — instal·la a /etc/fail2ban/jail.local
+# Ajusta ignoreip/LAN si cal. El filtre caddy-auth llegeix el log JSON de Caddy.
+
+[DEFAULT]
+bantime = 1h
+bantime.increment = true
+bantime.factor = 2
+bantime.maxtime = 24h
+findtime = 10m
+maxretry = 5
+ignoreip = 127.0.0.1/8 ::1
+banaction = iptables-multiport
+backend = auto
+
+[sshd]
+enabled = true
+port = ssh
+filter = sshd
+backend = systemd
+maxretry = 4
+bantime = 2h
+
+[caddy-auth]
+# Protegeix el login de FileBrowser (401/403 repetits a /api/login).
+# El log és JSON de Caddy muntat des de ${CADDY_LOG_DIR}/access.log.
+# banaction=docker-user: Caddy publica ports via Docker (FORWARD/DOCKER-USER);
+# una regla INPUT no bloquejaria l'atacant.
+enabled = true
+port = http,https
+filter = caddy-auth
+logpath = /var/log/caddy/access.log
+backend = polling
+banaction = docker-user
+maxretry = 5
+findtime = 5m
+bantime = 1h

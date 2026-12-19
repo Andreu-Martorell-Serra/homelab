@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily homelab backup to microSD (03:30)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=15m
+AccuracySec=1m
+Unit=homelab-backup.service
+
+[Install]
+WantedBy=timers.target

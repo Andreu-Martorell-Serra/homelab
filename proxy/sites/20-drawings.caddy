@@ -1,0 +1,6 @@
+# DRAWINGS (Spring Boot + MySQL) — domini des de .env
+{$DRAWINGS_DOMAIN} {
+	import security_headers
+	import log_common
+	reverse_proxy drawings-app:8080
+}

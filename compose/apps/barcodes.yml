@@ -1,0 +1,30 @@
+services:
+  barcodes:
+    build:
+      context: ${APPS_DIR}/Barcodes
+      dockerfile: Dockerfile
+    image: homelab/barcodes:local
+    container_name: homelab-barcodes
+    profiles: ["apps"]
+    restart: unless-stopped
+    # No publica ports: només a 'edge' darrere Caddy.
+    networks:
+      - edge
+    environment:
+      PORT: "8080"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 1.5
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

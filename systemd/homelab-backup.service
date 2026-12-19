@@ -1,0 +1,14 @@
+[Unit]
+Description=Homelab restic backup to microSD
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+RequiresMountsFor=/mnt/backup-sd
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homelab/scripts/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=6h
+PrivateTmp=true

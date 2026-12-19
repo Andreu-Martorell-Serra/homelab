@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Crea directoris d'estat/NAS, permisos i configuració inicial de FileBrowser.
+# Ús: sudo bash /opt/homelab/scripts/bootstrap-host.sh
+set -euo pipefail
+
+if [[ ${EUID} -ne 0 ]]; then
+    echo "Executa-ho com a root (sudo)." >&2
+    exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_HOMELAB_DIR="$(dirname "$SCRIPT_DIR")"
+ENV_FILE="${ENV_FILE:-${HOMELAB_DIR:-$DEFAULT_HOMELAB_DIR}/.env}"
+
+if [[ ! -f "$ENV_FILE" ]]; then
+    echo "No trobo $ENV_FILE. Copia .env.example a .env i edita'l primer." >&2
+    exit 1
+fi
+
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+
+HOMELAB_DIR="${HOMELAB_DIR:-$DEFAULT_HOMELAB_DIR}"
+STATE_DIR="${STATE_DIR:-/srv/homelab}"
+NAS_DATA_DIR="${NAS_DATA_DIR:-/srv/nas}"
+CADDY_LOG_DIR="${CADDY_LOG_DIR:-/var/log/caddy}"
+PUID="${PUID:-1000}"
+PGID="${PGID:-1000}"
+
+if [[ "$HOMELAB_DIR" -ef "$DEFAULT_HOMELAB_DIR" ]]; then
+    :
+else
+    echo "AVÍS: HOMELAB_DIR=$HOMELAB_DIR però aquest script és a $DEFAULT_HOMELAB_DIR" >&2
+fi
+
+echo "Bootstrap: HOMELAB_DIR=$HOMELAB_DIR STATE_DIR=$STATE_DIR NAS_DATA_DIR=$NAS_DATA_DIR PUID=$PUID PGID=$PGID"
+
+# Cal que l'UID/GID existeixin a l'host per poder fer chown
+if ! getent group "$PGID" >/dev/null 2>&1; then
+    echo "ERROR: no existeix cap grup amb GID $PGID a l'host. Ajusta PGID al .env." >&2
+    exit 1
+fi
+if ! getent passwd "$PUID" >/dev/null 2>&1; then
+    echo "ERROR: no existeix cap usuari amb UID $PUID a l'host. Ajusta PUID al .env." >&2
+    exit 1
+fi
+
+# Directoris d'estat (NVMe)
+install -d -m 755 "$STATE_DIR"
+install -d -m 755 "$STATE_DIR/caddy"
+install -d -m 750 "$STATE_DIR/caddy/data" "$STATE_DIR/caddy/config"
+install -d -m 700 -o "$PUID" -g "$PGID" \
+    "$STATE_DIR/filebrowser" \
+    "$STATE_DIR/filebrowser/db" \
+    "$STATE_DIR/filebrowser/config"
+install -d -m 755 "$STATE_DIR/samba" "$STATE_DIR/logs" "$STATE_DIR/logs/samba" "$STATE_DIR/logs/nfs"
+install -d -m 755 "$STATE_DIR/drawings" "$STATE_DIR/drawings/mysql"
+install -d -m 755 "$CADDY_LOG_DIR"
+install -d -m 750 /var/backups/homelab /var/backups/homelab/dumps
+install -d -m 755 /var/lib/homelab
+install -d -m 700 /etc/homelab
+
+# Configuració inicial de FileBrowser (si no existeix)
+if [[ ! -f "$STATE_DIR/filebrowser/config/settings.json" ]]; then
+    install -o "$PUID" -g "$PGID" -m 640 \
+        "$HOMELAB_DIR/nas/filebrowser/settings.json" \
+        "$STATE_DIR/filebrowser/config/settings.json"
+fi
+chown -R "$PUID:$PGID" "$STATE_DIR/filebrowser"
+
+# Dades del NAS (permisos per a l'usuari nas PUID:PGID; setgid per heretar grup)
+install -d -m 2770 -o "$PUID" -g "$PGID" "$NAS_DATA_DIR"
+install -d -m 2770 -o "$PUID" -g "$PGID" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients"
+chown "$PUID:$PGID" "$NAS_DATA_DIR" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients"
+chmod 2770 "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients"
+
+# Backups: el directori dels dumps és només root
+chmod 700 /var/backups/homelab /var/backups/homelab/dumps
+
+# Permisos d'execució dels scripts (systemd ExecStart requereix +x)
+if [[ -d "$HOMELAB_DIR/scripts" ]]; then
+    chmod 0755 "$HOMELAB_DIR"/scripts/*.sh 2>/dev/null || true
+fi
+if [[ -f "$HOMELAB_DIR/images/samba/entrypoint.sh" ]]; then
+    chmod 0755 "$HOMELAB_DIR/images/samba/entrypoint.sh"
+fi
+
+echo "Bootstrap completat."

@@ -1,0 +1,43 @@
+services:
+  caddy:
+    image: caddy:2.10.2
+    container_name: homelab-caddy
+    restart: unless-stopped
+    # Únics ports publicats a l'host. El router només reenvia aquests.
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks:
+      - edge
+      - egress
+    volumes:
+      - ${HOMELAB_DIR}/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${HOMELAB_DIR}/proxy/sites:/etc/caddy/sites:ro
+      - ${STATE_DIR}/caddy/data:/data
+      - ${STATE_DIR}/caddy/config:/config
+      - ${CADDY_LOG_DIR}:/var/log/caddy
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+      BARCODES_DOMAIN: ${BARCODES_DOMAIN:?Set BARCODES_DOMAIN in .env}
+      DRAWINGS_DOMAIN: ${DRAWINGS_DOMAIN:?Set DRAWINGS_DOMAIN in .env}
+      SERRASPORT_DOMAIN: ${SERRASPORT_DOMAIN:?Set SERRASPORT_DOMAIN in .env}
+      PORTFOLIO_DOMAIN: ${PORTFOLIO_DOMAIN:?Set PORTFOLIO_DOMAIN in .env}
+      FILES_DOMAIN: ${FILES_DOMAIN:?Set FILES_DOMAIN in .env}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

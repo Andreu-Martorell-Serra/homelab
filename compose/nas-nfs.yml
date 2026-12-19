@@ -1,0 +1,23 @@
+services:
+  nfs:
+    # Imatge propi arm64 (Debian nfs-kernel-server). Alternativa nativa a l'host:
+    # vegeu nas/nfs/exports.host. Requereix el mòdul nfsd carregat a l'host:
+    #   echo nfsd | sudo tee /etc/modules-load.d/homelab-nfs.conf && sudo modprobe nfsd
+    build:
+      context: ${HOMELAB_DIR}/images/nfs
+    image: homelab/nfs:local
+    container_name: homelab-nfs
+    profiles: ["nfs"]
+    restart: unless-stopped
+    # El servidor NFS del kernel requereix privilegis i host network.
+    privileged: true
+    network_mode: host
+    environment:
+      LAN_CIDR: ${LAN_CIDR:?Set LAN_CIDR in .env}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - ${NAS_DATA_DIR}:/srv/nas
+      - ${STATE_DIR}/logs/nfs:/var/log/nfs
+    mem_limit: 256m

@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic DDNS update (deSEC/DuckDNS)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=homelab-ddns.service
+
+[Install]
+WantedBy=timers.target

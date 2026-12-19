@@ -1,0 +1,6 @@
+# Barcodes (Java 25) — domini des de .env
+{$BARCODES_DOMAIN} {
+	import security_headers
+	import log_common
+	reverse_proxy barcodes:8080
+}

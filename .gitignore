@@ -1,0 +1,21 @@
+# Secrets i configuració local
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+restic-password
+
+# Estat, logs i dades
+logs/
+data/
+backups/*.sql
+backups/*.tar*
+*.db
+*.sqlite
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log

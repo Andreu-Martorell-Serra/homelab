@@ -1,0 +1,6 @@
+# SerraSport (web estàtica Vite servida per Apache) — domini des de .env
+{$SERRASPORT_DOMAIN} {
+	import security_headers
+	import log_common
+	reverse_proxy serrasport:80
+}

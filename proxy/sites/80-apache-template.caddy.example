@@ -1,0 +1,6 @@
+# Plantilla Apache/PHP (perfil "templates"). Copia a .caddy per activar-la.
+{$APACHE_TEMPLATE_DOMAIN:template.example.com} {
+	import security_headers
+	import log_common
+	reverse_proxy apache-php:80
+}

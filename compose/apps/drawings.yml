@@ -1,0 +1,70 @@
+services:
+  drawings-mysql:
+    image: mysql:8.4
+    container_name: homelab-drawings-mysql
+    profiles: ["apps"]
+    restart: unless-stopped
+    # Només a la xarxa interna del projecte; cap port publicat.
+    networks:
+      - drawings_backend
+    environment:
+      MYSQL_DATABASE: drawingsdb
+      MYSQL_USER: drawings
+      MYSQL_PASSWORD: ${DRAWINGS_DB_PASSWORD:?Set DRAWINGS_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DRAWINGS_ROOT_PASSWORD:?Set DRAWINGS_ROOT_PASSWORD in .env}
+      TZ: ${TZ:-Europe/Madrid}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - ${STATE_DIR}/drawings/mysql:/var/lib/mysql
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  drawings-app:
+    build:
+      context: ${APPS_DIR}/DRAWINGS
+      dockerfile: Dockerfile
+    image: homelab/drawings:local
+    container_name: homelab-drawings-app
+    profiles: ["apps"]
+    restart: unless-stopped
+    depends_on:
+      drawings-mysql:
+        condition: service_healthy
+    networks:
+      - edge
+      - drawings_backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://drawings-mysql:3306/drawingsdb
+      SPRING_DATASOURCE_USERNAME: drawings
+      SPRING_DATASOURCE_PASSWORD: ${DRAWINGS_DB_PASSWORD:?Set DRAWINGS_DB_PASSWORD in .env}
+      # Darrere Caddy (TLS): cookies només HTTPS i respectar X-Forwarded-*
+      SESSION_COOKIE_SECURE: "true"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      TZ: ${TZ:-Europe/Madrid}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s

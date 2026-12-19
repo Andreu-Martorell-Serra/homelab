@@ -1,0 +1,31 @@
+services:
+  filebrowser:
+    # Fixa un tag/digest verificat abans de producció (multi-arch arm64).
+    image: filebrowser/filebrowser:v2.31.2
+    container_name: homelab-filebrowser
+    restart: unless-stopped
+    # Sense ports publicats: només accessible via Caddy (edge) amb HTTPS.
+    networks:
+      - edge
+    user: "${PUID:-1000}:${PGID:-1000}"
+    command: ["-c", "/config/settings.json"]
+    volumes:
+      - ${NAS_DATA_DIR}:/srv
+      - ${STATE_DIR}/filebrowser/db:/database
+      - ${STATE_DIR}/filebrowser/config:/config
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
