@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea directoris d'estat/NAS, permisos i configuració inicial de FileBrowser,
+# Crea directoris d'estat, espai de dades de FileBrowser i configuració inicial,
 # Homepage, AdGuard Home, Uptime Kuma i CaptionIt.
 # Ús: sudo bash /opt/homelab/scripts/bootstrap-host.sh
 set -euo pipefail
@@ -56,7 +56,6 @@ install -d -m 700 -o "$PUID" -g "$PGID" \
     "$STATE_DIR/filebrowser" \
     "$STATE_DIR/filebrowser/db" \
     "$STATE_DIR/filebrowser/config"
-install -d -m 755 "$STATE_DIR/samba" "$STATE_DIR/logs" "$STATE_DIR/logs/samba" "$STATE_DIR/logs/nfs"
 install -d -m 755 "$STATE_DIR/drawings" "$STATE_DIR/drawings/mysql"
 install -d -m 755 "$CADDY_LOG_DIR"
 install -d -m 750 /var/backups/homelab /var/backups/homelab/dumps
@@ -97,7 +96,7 @@ if [[ ! -f "$STATE_DIR/filebrowser/config/settings.json" ]]; then
 fi
 chown -R "$PUID:$PGID" "$STATE_DIR/filebrowser"
 
-# Dades del NAS (permisos per a l'usuari nas PUID:PGID; setgid per heretar grup)
+# Dades de FileBrowser (PUID:PGID; setgid per heretar el grup)
 install -d -m 2770 -o "$PUID" -g "$PGID" "$NAS_DATA_DIR"
 install -d -m 2770 -o "$PUID" -g "$PGID" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients"
 chown "$PUID:$PGID" "$NAS_DATA_DIR" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients"
@@ -110,8 +109,4 @@ chmod 700 /var/backups/homelab /var/backups/homelab/dumps
 if [[ -d "$HOMELAB_DIR/scripts" ]]; then
     chmod 0755 "$HOMELAB_DIR"/scripts/*.sh 2>/dev/null || true
 fi
-if [[ -f "$HOMELAB_DIR/images/samba/entrypoint.sh" ]]; then
-    chmod 0755 "$HOMELAB_DIR/images/samba/entrypoint.sh"
-fi
-
 echo "Bootstrap completat."

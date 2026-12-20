@@ -50,14 +50,14 @@ else
 fi
 
 # Contenidors
-for c in homelab-caddy homelab-filebrowser homelab-samba; do
+for c in homelab-caddy homelab-filebrowser; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
 for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app homelab-serrasport \
          homelab-captionit-db homelab-captionit-postgrest homelab-captionit-sse homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
-         homelab-nfs homelab-apache-php homelab-tomcat; do
+         homelab-apache-php homelab-tomcat; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
     case "$st" in
         running)

@@ -9,7 +9,6 @@
 - `22/tcp` només des de `LAN_CIDR` per la interfície `LAN_IFACE` (posa
   `SSH_ALLOW_WAN=1` al `.env` si necessites SSH extern, millor amb `ufw limit`).
 - `80/tcp`, `443/tcp`, `443/udp` oberts (Caddy).
-- `445/tcp` i `2049/tcp` només des de `LAN_CIDR` per `LAN_IFACE` (Samba/NFS).
 - `53/tcp` i `53/udp` només des de `LAN_CIDR` per `LAN_IFACE` (AdGuard Home).
 
 ## Caveat: Docker i iptables
@@ -22,10 +21,9 @@ Per això:
 2. **AdGuard** publica `53/tcp` i `53/udp` només a `LAN_IP` (mai 3000), però
    igualment cal filtrar a `DOCKER-USER` perquè un accés desde WAN a `LAN_IP`
    (si el router reenviés 53, cosa que no s'ha de fer) no passaria per UFW.
-3. Tots els altres serveis són a xarxes Docker internes o `network_mode: host`
-   (Samba/NFS, que sí passen per UFW INPUT). El panell web d'AdGuard (3000),
-   Uptime Kuma (3001), Homepage (3000) i CaptionIt (3000/3001/5432) no es
-   publiquen mai.
+3. Tots els altres serveis són a xarxes Docker internes. El panell web d'AdGuard
+   (3000), Uptime Kuma (3001), Homepage (3000) i CaptionIt (3000/3001/5432) no
+   es publiquen mai.
 
 ## Regles `DOCKER-USER` del homelab (obligatòries amb AdGuard bridge)
 
@@ -68,7 +66,7 @@ Notes:
 - Alternativa coneguda: projecte OSS `ufw-docker` (chaifeng/ufw-docker), que
   gestiona aquesta integració automàticament; aquí no es fa servir perquè
   només cal una excepció molt concreta (53 LAN).
-- El router **no** ha de reenviar mai 53, 445, 2049, 3000, 3001, 5432, 8080,
-  etc. des de WAN; només 80/tcp, 443/tcp i 443/udp.
+- El router **no** ha de reenviar mai 53, 3000, 3001, 5432, 8080, etc. des de
+  WAN; només 80/tcp, 443/tcp i 443/udp.
 - Després de tocar regles: `sudo ufw reload` (si escau) i comprova amb
   `sudo iptables -S DOCKER-USER` i un escàner extern.

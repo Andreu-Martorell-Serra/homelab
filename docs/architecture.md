@@ -16,7 +16,7 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy (container)
                                               ├─ adguard.example.com    → adguard:3000 (només LAN)
                                               └─ cliente.com            → apache-cliente:80
 
-Client (SMB/NFS, només LAN) ──► Samba :445 / NFS :2049 ──► /srv/nas (NVMe)
+Client (HTTPS) ──► Caddy ──► FileBrowser ──► /srv/nas (NVMe)
 Client (DNS, només LAN)     ──► AdGuard :53 (LAN_IP) ──► upstream DNS (dns_egress)
 ```
 
@@ -121,15 +121,15 @@ Layout LVM recomanat (destructiu; vegeu `scripts/00-partition-nvme.sh`):
 
 - `/srv/homelab` (estat persistent dels contenidors) viu a `lv_root`; els
   contenidors no guarden dades crítiques en volums anònims.
-- `lv_nas` és muntat amb `noatime`; els usuaris SMB/NFS i FileBrowser comparteixen
-  UID/GID `1000` (`PUID`/`PGID`) per evitar problemes de propietat.
+- `lv_nas` és muntat amb `noatime`; FileBrowser utilitza UID/GID `1000`
+  (`PUID`/`PGID`) per evitar problemes de propietat.
 - `lv_docker` separat evita que imatges/builds omplin el sistema o el NAS.
 - Swap/zram implementat a `scripts/apply-host-tuning.sh`: zram 25 % de la RAM
   (~2 GB amb 8 GB, `lz4`, prioritat 100) + swapfile de 4 GB al NVMe
   (`/swapfile`, prioritat 10); `vm.swappiness=10` i `vm.vfs_cache_pressure=50`.
   Mai swap a la microSD.
 
-### MicroSD 64 GB
+### MicroSD 128 GB (uns 119 GiB visibles)
 
 - Particionada en ext4, muntada a `/mnt/backup-sd` amb `noatime,nofail`.
 - Conté el repositori restic xifrat (`/mnt/backup-sd/restic/homelab`), mai les
@@ -147,8 +147,6 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | --- | --- | --- |
 | Caddy | 256 MB | pot baixar-se a 128 MB amb pocs certs |
 | FileBrowser | 256 MB | puja un poc amb transferències grans |
-| Samba | 256 MB | |
-| NFS | 256 MB | contenidor privilegiat; vegeu nota |
 | Barcodes | 512 MB | Java amb `-XX:+UseSerialGC -XX:MaxRAMPercentage=60 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -Xss512k` |
 | DRAWINGS app | 768 MB | Spring Boot + Thymeleaf; JVM tunada i `SERVER_TOMCAT_THREADS_MAX=40` |
 | DRAWINGS MySQL | 1 GB | `performance_schema=OFF`, `innodb_buffer_pool_size=256M`, `max_connections=40` |
@@ -163,24 +161,13 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | Tomcat | 768 MB | WAR Java (plantilla, no engegar amb la resta) |
 | SO + Docker + agents | ~0,7 GB | |
 
-Total de límits amb tots els serveis actius ~6,4–6,8 GB; el consum real en
+Total de límits amb tots els serveis actius ~5,9–6,3 GB; el consum real en
 repòs és molt inferior (~2–3 GB). Queden ~1–1,5 GB de marge per a pics de
 build i càrrega; vegeu el pressupost detallat al `README.md` i `PENDENTS.md`.
 
-## 4. NAS: Samba, NFS i FileBrowser
+## 4. Fitxers: FileBrowser
 
-- **Samba** (`homelab-samba`): imatge propi Debian + Samba, `network_mode: host`,
-  només TCP 445, SMB2/SMB3, `hosts allow` limitat a `LAN_CIDR`, sense impressores
-  ni NetBIOS. Usuari `nas` ∈ grup `nas` amb UID/GID de `.env`. Contrasenya amb
-  `scripts/set-samba-user.sh` (es desa a `${STATE_DIR}/samba`, persistent).
-- **NFS** (`homelab-nfs`): imatge propi arm64 basat en `nfs-kernel-server`
-  (Debian bookworm), contenidor privilegiat amb `network_mode: host`, NFSv4
-  (`fsid=0`), `root_squash`/`all_squash` i exportació limitada a `LAN_CIDR`.
-  Requereix el mòdul `nfsd` carregat a l'host. Si el contenidor privilegiat o
-  el kernel donen problemes a Pi OS, hi ha el fallback natiu
-  `nas/nfs/exports.host` (nfs-kernel-server a l'host); en tots dos casos el port
-  2049 queda filtrat per UFW fora de LAN.
-- **FileBrowser** (`homelab-filebrowser`): munta `/srv/nas` (mateixa carpeta) i
+- **FileBrowser** (`homelab-filebrowser`): munta `/srv/nas` i
   només és a la xarxa `edge`; Caddy el publica a `files.example.com` amb TLS.
   No té cap port publicat a l'host. Contrasenya d'admin forta generada amb
   `scripts/init-filebrowser.sh`; `signup` desactivat. Fail2ban bloqueja IPs amb
@@ -200,7 +187,7 @@ build i càrrega; vegeu el pressupost detallat al `README.md` i `PENDENTS.md`.
   (`scripts/apply-docker-user.sh`) impedeix que Docker se salti UFW. No s'ha de
   configurar mai el port forwarding de 53 al router.
 - **Uptime Kuma** (`homelab-uptime-kuma`, `compose/monitoring.yml`): SQLite a
-  `${STATE_DIR}/uptime-kuma` (NVMe local, mai NFS), `read_only`, xarxes `edge` +
+  `${STATE_DIR}/uptime-kuma` (NVMe local), `read_only`, xarxes `edge` +
   `monitoring`, `NODE_OPTIONS=--max-old-space-size=160`. Caddy el publica a
   `uptime.example.com` amb `basic_auth`. `backup.sh` l'atura breument
   (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma consistent.

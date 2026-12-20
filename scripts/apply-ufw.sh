@@ -45,18 +45,10 @@ ufw allow 80/tcp comment 'Caddy HTTP/ACME'
 ufw allow 443/tcp comment 'Caddy HTTPS'
 ufw allow 443/udp comment 'Caddy HTTP/3'
 
-# NAS: només xarxa local
-ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 445 proto tcp comment 'Samba LAN'
-ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 2049 proto tcp comment 'NFS LAN'
-# NFS pot fer servir mountd/rpcbind en NFSv3; si uses NFSv3, afegeix:
-# ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 111 proto tcp
-# ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 111 proto udp
-# ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 20048 proto tcp
-
 # AdGuard Home: DNS només des de la xarxa local. Els ports publicats amb
 # `ports:` de Docker passen per FORWARD/DOCKER-USER (no per INPUT): la defensa
 # efectiva és la regla DOCKER-USER d'apply-docker-user.sh; aquestes regles UFW
-# són defensa en profunditat i cobreixen el fallback amb network_mode: host.
+# són defensa en profunditat per als ports publicats per Docker.
 ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 53 proto tcp comment 'AdGuard DNS LAN TCP'
 ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 53 proto udp comment 'AdGuard DNS LAN UDP'
 

@@ -46,13 +46,6 @@
           url: http://adguard:3000
           username: "{{HOMEPAGE_VAR_ADGUARD_USER}}"
           password: "{{HOMEPAGE_VAR_ADGUARD_PASSWORD}}"
-    - NAS (Samba):
-        href: "smb://{{HOMEPAGE_VAR_LAN_IP}}/general"
-        description: Carpeta compartida SMB (només LAN)
-    - NAS (NFS):
-        href: "nfs://{{HOMEPAGE_VAR_LAN_IP}}/srv/nas"
-        description: Export NFSv4 (només LAN)
-
 - Monitoratge:
     - Uptime Kuma:
         href: "https://{{HOMEPAGE_VAR_UPTIME_KUMA_DOMAIN}}"

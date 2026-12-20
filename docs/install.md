@@ -19,7 +19,7 @@ LAN_CIDR=192.0.2.10/24
 1. **Reserva DHCP** al router: `192.0.2.10` → MAC de la interfície Ethernet de
    la Pi 5 (o configura IP estàtica a l'host).
 2. **Port forwarding** al router: només `80/tcp`, `443/tcp`, `443/udp` cap a
-   `192.0.2.10`. No reenviïs SSH, SMB, NFS, MySQL ni res més.
+   `192.0.2.10`. No reenviïs SSH, DNS, bases de dades ni altres serveis.
 3. **DNS**:
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
      `captionit`, `homepage`, `uptime`, `adguard`) → IP pública actual, o
@@ -69,7 +69,7 @@ LAN_CIDR=192.0.2.10/24
    vols aquesta complexitat, fes servir una sola partició ext4 i munta-hi
    `/srv/nas`, `/srv/homelab` i `/var/lib/docker` al mateix disc.
 
-4. **MicroSD 64 GB com a destí de backups** (partició ext4, sense partició de
+4. **MicroSD 128 GB (uns 119 GiB visibles) com a destí de backups** (partició ext4, sense partició de
    boot; la recuperació es fa reinstal·lant Pi OS i restaurant amb restic).
    Fes-ho **arrencat ja des del NVMe** i amb la SD de backups inserida (no la
    live); comprova abans que `findmnt /` mostra el NVMe/LVM i no la SD:
@@ -154,7 +154,7 @@ LAN_CIDR=192.0.2.10/24
 
    Resultat esperat: entrada per defecte `deny`, sortida `allow`; 22/tcp només
    des de LAN (o `limit` si necessites SSH extern), 80/tcp i 443/tcp/443udp
-   oberts, 445/tcp, 2049/tcp i 53/tcp+53/udp només des de LAN.
+   oberts, i 53/tcp+53/udp només des de LAN.
 
    `apply-ufw.sh` també aplica la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh`)
    que limita el 53 publicat per AdGuard a `LAN_CIDR` per `LAN_IFACE`. Perquè
@@ -214,7 +214,7 @@ LAN_CIDR=192.0.2.10/24
    Caddy (`CAPTIONIT/HOMEPAGE/UPTIME_KUMA_BASIC_AUTH_HASH`) genera'ls amb
    `docker run --rm caddy:2.10.2 caddy hash-password` i posa'ls **entre
    cometes simples** (`'$2a$14$...'`) perquè Compose no interpoli els `$`.
-   `COMPOSE_PROFILES` per defecte és `apps,nfs`; afegeix-hi `monitoring` per
+   `COMPOSE_PROFILES` per defecte és `apps`; afegeix-hi `monitoring` per
    activar AdGuard, Uptime Kuma i Homepage.
 
 3. **Bootstrap de directoris i permisos**:
@@ -223,7 +223,7 @@ LAN_CIDR=192.0.2.10/24
    sudo bash /opt/homelab/scripts/bootstrap-host.sh
    ```
 
-   Crea `/srv/homelab/*`, `/srv/nas/{general,clients}`, logs de Caddy/Samba,
+   Crea `/srv/homelab/*`, `/srv/nas/{general,clients}`, logs de Caddy,
    copia `settings.json` de FileBrowser si no existeix, ajusta propietaris a
    `PUID:PGID` i dona permisos d'execució als scripts (necessari per a systemd).
 
@@ -235,7 +235,7 @@ LAN_CIDR=192.0.2.10/24
 
 ## Fase 4 — Proxy invers Caddy + TLS
 
-1. Aixeca només Caddy (els perfils `apps,nfs` vindran després):
+1. Aixeca només Caddy (el perfil `apps` vindrà després):
 
    ```bash
    cd /opt/homelab
@@ -274,7 +274,7 @@ LAN_CIDR=192.0.2.10/24
 
 ## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport (si s'aprova), CaptionIt i plantilles
 
-Activa els perfils al `.env`: `COMPOSE_PROFILES=apps,nfs` per defecte; afegeix-hi
+Activa els perfils al `.env`: `COMPOSE_PROFILES=apps` per defecte; afegeix-hi
 `monitoring` (AdGuard, Uptime Kuma i Homepage) quan els vulguis. Les plantilles
 Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
 
@@ -391,9 +391,10 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    - Obre `https://uptime.example.com` (basic_auth de Caddy; usuari/hash a
      `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
    - Crea els monitors: HTTP interns (`barcodes:8080/health`, `drawings-app:8080`,
-     `captionit-web:80` (SerraSport només si l'aprova el client),
-     `captionit-sse:3001/health`, `captionit-postgrest:3000`, `filebrowser:8080`),
-     DNS/TCP 53 a `LAN_IP`, Samba 445, NFS 2049, HTTPS públics de cada domini.
+     `captionit-web:80`, `captionit-sse:3001/health`,
+     `captionit-postgrest:3000`, `filebrowser:8080`; afegeix `serrasport:80`
+     només si el client aprova l'app), DNS/TCP 53 a `LAN_IP` i HTTPS públics de
+     cada domini.
    - Configura almenys un canal de notificació (ntfy/Telegram/Discord/SMTP) i
      crea una status page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
    - Prova el login i les actualitzacions en temps real (WebSocket) a través de
@@ -411,49 +412,9 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    - Revisa que `HOMEPAGE_ALLOWED_HOSTS` inclogui `${HOMEPAGE_DOMAIN}` (ja es
      passa des del compose).
 
-## Fase 6 — NAS: Samba, NFS i FileBrowser
+## Fase 6 — Accés als fitxers amb FileBrowser
 
-1. **Samba** (host network, només LAN):
-
-   ```bash
-   cd /opt/homelab && docker compose up -d --build samba
-   docker compose logs -f samba
-   sudo bash /opt/homelab/scripts/set-samba-user.sh   # defineix contrasenya de 'nas'
-   ```
-
-   Prova des d'un client LAN:
-
-   ```bash
-   smbclient -L //192.0.2.10 -U nas
-   # Windows: \\192.0.2.10\general o \\homelab\general
-   # macOS: smb://192.0.2.10/general
-   # Android/iOS: app compatible SMB amb el mateix host i usuari
-   ```
-
-   Comprova que des de fora de la LAN el port 445 no respon.
-
-2. **NFS** (perfil `nfs`, inclòs a `COMPOSE_PROFILES=apps,nfs`). És una
-   imatge pròpia arm64 basada en `nfs-kernel-server` que requereix el mòdul
-   `nfsd` carregat a l'host (el contenidor és privilegiat i usa host network):
-
-   ```bash
-   echo nfsd | sudo tee /etc/modules-load.d/homelab-nfs.conf
-   sudo modprobe nfsd
-   cd /opt/homelab && docker compose up -d --build nfs
-   docker compose logs -f nfs
-   sudo apt install -y nfs-common   # només al client de prova (Linux)
-   sudo mkdir -p /mnt/nas-test && sudo mount -t nfs4 192.0.2.10:/ /mnt/nas-test
-   ls /mnt/nas-test
-   ```
-
-   Si el contenidor no arrenca bé amb el teu kernel (per exemple, el mòdul
-   `nfsd` no es pot carregar o el contenidor privilegiat et dona problemes),
-   treu `nfs` de `COMPOSE_PROFILES` i fes servir el fallback natiu de
-   `nas/nfs/exports.host` (nfs-kernel-server + `/etc/exports` a l'host). En tots
-   dos casos és NFSv4 amb `root_squash`/`all_squash`, i el tallafoc només obre
-   2049/tcp a la LAN.
-
-3. **FileBrowser** (només HTTPS darrere Caddy):
+1. **FileBrowser** (només HTTPS darrere Caddy):
 
    ```bash
    docker compose up -d filebrowser
@@ -466,7 +427,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    contenidor no està publicat (`ss -lntp | grep -E '8080|80'` només ha de
    mostrar Caddy/altres serveis esperats) i que `http://` redirigeix a `https://`.
 
-4. Comprova Fail2ban amb el log de Caddy:
+2. Comprova Fail2ban amb el log de Caddy:
 
    ```bash
    sudo fail2ban-regex /var/log/caddy/access.log /etc/fail2ban/filter.d/caddy-auth.conf
@@ -531,5 +492,5 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
 - **Logs**: `docker compose logs -f <servei>`, `/var/log/caddy/access.log`,
   `journalctl -u homelab-backup -u homelab-ddns`.
 - **Reinici**: tots els serveis tenen `restart: unless-stopped`; els contenidors
-  amb `network_mode: host` (Samba/NFS) arrenquen amb Docker. Comprova després
-  del reinici amb `healthcheck.sh`.
+  tornen a arrencar amb Docker. Comprova després del reinici amb
+  `healthcheck.sh`.

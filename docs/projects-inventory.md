@@ -27,8 +27,6 @@ d'aquest repo.
 | Uptime Kuma | `uptime.example.com` | `uptime-kuma:3001` | només via Caddy (`basic_auth`) |
 | AdGuard Home | `adguard.example.com` | `adguard:3000` | només via Caddy i només LAN |
 | AdGuard DNS | `192.0.2.10:53` | host (Docker) | només LAN (UFW + DOCKER-USER) |
-| Samba | `192.0.2.10:445` | host | només LAN |
-| NFS | `192.0.2.10:2049` | host | només LAN |
 
 ## Observacions tècniques dels projectes
 

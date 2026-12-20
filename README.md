@@ -1,7 +1,7 @@
 # Homelab Raspberry Pi 5 — servidor domèstic amb enfocament de producció
 
-Base declarativa (Docker Compose + Caddy + Samba/NFS + FileBrowser + Apache/Tomcat)
-per a una Raspberry Pi 5 (8 GB RAM), SSD NVMe d'1 TB i microSD de 64 GB per a
+Base declarativa (Docker Compose + Caddy + FileBrowser + Apache/Tomcat)
+per a una Raspberry Pi 5 (8 GB RAM), SSD NVMe d'1 TB i microSD de 128 GB per a
 backups/recuperació. Tot el programari és gratuït i open source.
 
 > **Important:** els fitxers són plantilles llestes per adaptar. Tots els valors
@@ -30,9 +30,8 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | DDNS gratuït | deSEC (`*.dedyn.io`) i/o DuckDNS (`*.duckdns.org`) | `.env` + `scripts/ddns-update.sh` |
 | Dominis de clients | DNS del client apuntant (A/CNAME) a la IP pública / DDNS | `proxy/sites/` + `scripts/add-client-domain.sh` |
 | Proxy invers | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/` |
-| NAS | Samba (SMB2/3, només TCP 445) + NFSv4, només LAN | `compose/nas-*.yml` |
-| Accés web al NAS | FileBrowser només per HTTPS darrere Caddy | `compose/filebrowser.yml` |
-| Usuari servei | UID/GID `1000` (host `deploy`; dins Samba/NFS es diu `nas`) | `.env` (`PUID`, `PGID`) |
+| Emmagatzematge de fitxers | `/srv/nas`, accessible amb FileBrowser només per HTTPS darrere Caddy | `compose/filebrowser.yml` |
+| Usuari servei | UID/GID `1000` (host `deploy`; FileBrowser) | `.env` (`PUID`, `PGID`) |
 | Zona horària | `Europe/Madrid` | `.env` (`TZ`) |
 | Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 mai!) | UFW + router |
 | AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN via Caddy | `compose/adguard.yml`, `proxy/sites/55-adguard.caddy` |
@@ -81,14 +80,11 @@ certificats amb normalitat.
         │  monitoring (sortida): uptime-kuma + homepage                 │
         │  dns_egress (sortida): només adguard (upstream DNS)           │
         │                                                              │
-        │  Host network (només LAN, filtrat per UFW):                    │
-        │   samba  :445  (SMB2/3)     ─┐                                │
-        │   nfs    :2049              ─┼─ /srv/nas  (NVMe)               │
-        │   filebrowser (edge)        ─┘   (bind mount mateix directori) │
+        │  filebrowser (edge) ─────────── /srv/nas (NVMe)                │
         │   adguard :53 (LAN_IP, LAN + DOCKER-USER; mai des de WAN)      │
         │                                                              │
         │  Volums/estat persistent a /srv/homelab (NVMe)                │
-        │  Backups xifrats restic → /mnt/backup-sd (microSD 64 GB)      │
+        │  Backups xifrats restic → /mnt/backup-sd (microSD 128 GB)     │
         └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -110,9 +106,9 @@ Només Caddy publica `ports:` a Internet. L'única excepció és **AdGuard Home*
 que publica `53/tcp` i `53/udp` enllaçats a `${LAN_IP}` (mai el 3000) i es
 filtra amb UFW i la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh` +
 `systemd/homelab-firewall.service`). La resta de serveis no publiquen ports;
-es comuniquen per nom de servei dins de les xarxes Docker. Samba i NFS usen
-`network_mode: host` perquè SMB/NFS necessiten el stack de xarxa de l'host; UFW
-bloqueja qualsevol accés fora de `LAN_CIDR`.
+es comuniquen per nom de servei dins de les xarxes Docker. FileBrowser accedeix
+a les dades de `/srv/nas` des de la xarxa `edge`; AdGuard publica DNS només a
+`${LAN_IP}` i UFW/`DOCKER-USER` en limiten l'accés a la LAN.
 
 ### Disc (NVMe 1 TB)
 
@@ -123,10 +119,11 @@ Esquema recomanat amb LVM (script destructiu d'exemple a `scripts/00-partition-n
 | `/dev/nvme0n1p1` | 512 MB | `/boot/firmware` | firmware/boot |
 | `vg0/lv_root` | 64 GB | `/` | SO, `/opt/homelab`, `/opt/apps`, `/srv/homelab` |
 | `vg0/lv_docker` | 128 GB | `/var/lib/docker` | imatges, build cache, volums Docker |
-| `vg0/lv_nas` | ~800 GB | `/srv/nas` | dades NAS (Samba/NFS/FileBrowser) |
+| `vg0/lv_nas` | ~800 GB | `/srv/nas` | dades accessibles amb FileBrowser |
 
 `/srv/homelab` (estat de contenidors) pot viure a `lv_root` o, si vols, moure's
-a `lv_docker`/un LV propi. La microSD de 64 GB es munta a `/mnt/backup-sd`
+a `lv_docker`/un LV propi. La microSD de 128 GB (uns 119 GiB visibles) es munta
+a `/mnt/backup-sd`
 (`ext4`, `noatime`, `nofail`) per a restic. No es fan servir particions de swap
 a la SD: el coixí de memòria és zram (25 % de la RAM, `lz4`, prioritat 100) +
 swapfile de 4 GB al NVMe (`/swapfile`, prioritat 10), implementat a
@@ -136,15 +133,13 @@ swapfile de 4 GB al NVMe (`/swapfile`, prioritat 10), implementat a
 
 Els valors són **límits** (`mem_limit`) i **consum real estimat**; el consum
 normal és inferior als límits. Tots els serveis del pla ja estan implementats
-al compose i s'activen amb els perfils `apps`, `nfs` i `monitoring`.
+al compose i s'activen amb els perfils `apps` i `monitoring`.
 
 | Component | Estat | `mem_limit` | Consum real ~0 trànsit |
 | --- | --- | --- | --- |
 | Sistema + Docker + UFW/Fail2ban | ara | ~0,7 GB (reservat) | 0,45–0,6 GB |
 | Caddy | ara | 256 MB | 30–50 MB |
 | FileBrowser | ara | 256 MB | 15–30 MB |
-| Samba | ara | 256 MB | 25–40 MB |
-| NFS | ara | 256 MB | 15–30 MB |
 | Barcodes (Java) | ara | 512 MB | 250–400 MB |
 | DRAWINGS app | ara | 768 MB | 300–450 MB |
 | DRAWINGS MySQL | ara | 1 GB | 350–550 MB |
@@ -163,10 +158,10 @@ al compose i s'activen amb els perfils `apps`, `nfs` i `monitoring`.
 
 | Escenari | RAM |
 | --- | --- |
-| Límits totals (incl. SO ~0,7 GB) | ~6,2–6,6 GB |
-| Consum real amb **0 trànsit** | ~1,9–3,1 GB (típic ~2,5 GB) |
-| Consum real amb **poc trànsit** | ~2,7–4,4 GB (típic ~3,6 GB) |
-| Consum real amb **10 usuaris simultanis per app** | ~3,8–5,9 GB (típic ~4,5–5 GB) |
+| Límits totals (incl. SO ~0,7 GB) | ~5,7–6,1 GB |
+| Consum real amb **0 trànsit** | ~1,8–3,1 GB (típic ~2,5 GB) |
+| Consum real amb **poc trànsit** | ~2,6–4,4 GB (típic ~3,6 GB) |
+| Consum real amb **10 usuaris simultanis per app** | ~3,7–5,9 GB (típic ~4,5–5 GB) |
 
 - Amb 10 usuaris simultanis per aplicació el límit real serà la CPU (4 nuclis)
   i la xarxa, no la RAM; els serveis més pesats (DRAWINGS+MySQL, CaptionIt) poden
@@ -206,8 +201,6 @@ homelab/
 ├── compose/
 │   ├── proxy.yml                 # Caddy
 │   ├── filebrowser.yml           # FileBrowser (HTTPS darrere Caddy)
-│   ├── nas-samba.yml             # Samba (host network, LAN)
-│   ├── nas-nfs.yml               # NFS (perfil "nfs")
 │   ├── adguard.yml               # AdGuard Home (perfil "monitoring")
 │   ├── monitoring.yml            # Uptime Kuma, Homepage i docker-socket-proxy
 │   ├── apps/                     # Un fitxer per projecte/client
@@ -226,11 +219,7 @@ homelab/
 │   ├── apache/                   # php.ini i hardening Apache
 │   ├── caddy/Dockerfile          # Caddy 2.10.2 + caddy-ratelimit (rate_limit)
 │   ├── captionit/web.Dockerfile  # build de producció del frontend (Node -> Apache)
-│   ├── samba/                    # Dockerfile + entrypoint
-│   └── nfs/                      # Dockerfile + entrypoint + exports (arm64)
 ├── nas/
-│   ├── samba/smb.conf.template
-│   ├── nfs/exports.host          # Fallback NFS natiu a l'host
 │   └── filebrowser/settings.json
 ├── security/
 │   ├── ssh/99-homelab-hardening.conf
@@ -258,10 +247,9 @@ sudo nano /opt/homelab/.env                 # posa els TEUS valors i secrets
 sudo /opt/homelab/scripts/bootstrap-host.sh # crea directoris i permisos
 sudo /opt/homelab/scripts/apply-host-tuning.sh # zram + swapfile NVMe + sysctl + fstrim
 sudo /opt/homelab/scripts/apply-ufw.sh      # UFW + cadena DOCKER-USER (53 només LAN)
-# Per a tots els serveis: COMPOSE_PROFILES=apps,nfs,monitoring a .env
+# Per a tots els serveis: COMPOSE_PROFILES=apps,monitoring a .env
 cd /opt/homelab && sudo docker compose up -d --build
 sudo /opt/homelab/scripts/init-filebrowser.sh
-sudo /opt/homelab/scripts/set-samba-user.sh
 sudo /opt/homelab/scripts/healthcheck.sh
 ```
 
@@ -276,7 +264,7 @@ timers de DDNS i backups (`systemd/`).
 
 - [`PENDENTS.md`](PENDENTS.md) — fitxer únic amb tot el que queda pendent: tasques prèvies, activació al servidor, proves a la Pi i optimitzacions.
 - [`docs/architecture.md`](docs/architecture.md) — flux multidomini, DDNS, xarxes, disc i RAM, CGNAT.
-- [`docs/install.md`](docs/install.md) — pla per fases (NVMe, seguretat, Docker, proxy+TLS, Apache/Tomcat, NAS).
+- [`docs/install.md`](docs/install.md) — pla per fases (NVMe, seguretat, Docker, proxy+TLS, projectes i FileBrowser).
 - [`docs/backup-restore.md`](docs/backup-restore.md) — restic a microSD, retenció i recuperació.
 - [`docs/checklist.md`](docs/checklist.md) — comprovacions de salut, logs, TLS, nou domini de client.
 - [`docs/new-client-domain.md`](docs/new-client-domain.md) — alta pas a pas d'un domini de client.
@@ -284,7 +272,7 @@ timers de DDNS i backups (`systemd/`).
 
 ## Verificacions fetes en generar aquests fitxers
 
-- `docker compose config --quiet` amb `.env.example` (perfils `apps,nfs` i tots
+- `docker compose config --quiet` amb `.env.example` (perfils `apps` i tots
   els perfils actius): OK.
 - `caddy validate` amb la imatge pròpia `homelab/caddy:local` (Caddy 2.10.2 +
   `caddy-ratelimit`, `images/caddy/Dockerfile`) i tots els llocs actius:
@@ -292,8 +280,8 @@ timers de DDNS i backups (`systemd/`).
   Prova de fum amb el `Caddyfile` de prova: `429 Too Many Requests` en superar
   el límit, `encode zstd gzip` comprimeix HTML/JSON i no recomprimeix el `.wasm`
   que ja arriba amb `Content-Encoding: gzip` (~9,7 MB en lloc de ~39,5 MB).
-- **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) als 18 serveis
-  dels 12 mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
+- **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) als 16 serveis
+  dels 10 mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
   `eclipse-temurin:25-jre`; flags de MySQL validats amb
   `mysqld --validate-config`; `Cache-Control` i `encode` a Caddy validats
   (SerraSport/CaptionIt: `/assets/*` immutable i HTML `no-cache`; CaptionIt
@@ -308,15 +296,12 @@ timers de DDNS i backups (`systemd/`).
 - Apache (`php:8.3-apache-bookworm`) i Tomcat (`tomcat:11-jdk21-temurin`)
   provats en mode `read_only` amb les capacitats indicades; `.git` bloquejat
   per Apache; WAR servit per Tomcat des de `webapps` en només lectura.
-- Imatge NFS pròpia construïda i provada (exportació NFSv4 generada);
-  `testparm` valida el `smb.conf` renderitzat de Samba.
 - Manifest multi-arch/arm64 comprovat per a `caddy`, `filebrowser`,
   `php:8.3-apache-bookworm`, `mysql:8.4`, `tomcat:11-jdk21-temurin`,
   `debian:bookworm-slim`, `eclipse-temurin:25-jre`, `adguard/adguardhome:v1.0.2`,
   `louislam/uptime-kuma:2.5.13`, `ghcr.io/gethomepage/homepage:v2.10.0`,
   `ghcr.io/tecnativa/docker-socket-proxy:3.4`, `postgres:17.6-bookworm` i
-  `postgrest/postgrest:v16.8`. El servidor NFS és imatge propi arm64 (no es fa
-  servir cap imatge antic només-amd64).
+  `postgrest/postgrest:v16.8`.
 - **CaptionIt** (prova de fum amb Docker): imatges `homelab/captionit-web:local`
   i `homelab/captionit-sse:local` construïdes; pila completa (PostgreSQL 17.6,
   PostgREST v16.8, SSE i web) provada a través de Caddy: `401` sense auth o amb

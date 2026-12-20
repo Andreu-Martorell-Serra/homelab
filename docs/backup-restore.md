@@ -2,7 +2,7 @@
 
 ## Objectiu i abast
 
-- **Destí**: microSD de 64 GB muntada a `/mnt/backup-sd` (ext4, `noatime`,
+- **Destí**: microSD de 128 GB (uns 119 GiB visibles) muntada a `/mnt/backup-sd` (ext4, `noatime`,
   `nofail`), amb un repositori **restic** xifrat a
   `/mnt/backup-sd/restic/homelab`.
 - **Què es copia** (configurable a `/etc/homelab/backup.env`):
@@ -11,7 +11,7 @@
   - `/etc/homelab`, `/etc/ssh/sshd_config.d`, `/etc/ufw`, `/etc/fail2ban`,
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
   - `/srv/homelab` (estat persistent: Caddy data/certs, FileBrowser
-    db/config, Samba state, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
+    db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
     Homepage YAML, estat de CaptionIt). Els directoris de dades crues de MySQL
     (`drawings/mysql`) i PostgreSQL (`captionit/postgres`) s'exclouen perquè la
     còpia consistent és el dump SQL.
@@ -180,10 +180,8 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
    Els scripts `initdb` de CaptionIt només s'executen amb el volum buit; no es
    tornen a executar en restaurar el dump.)
 
-6. Restaura Samba: el directori state ja inclou la base d'usuaris; si no,
-   executa `scripts/set-samba-user.sh`. Verifica FileBrowser, AdGuard, Uptime
-   Kuma, Homepage, Caddy (certs restaurats), DDNS i activa els timers i el
-   servei de firewall:
+6. Verifica FileBrowser, AdGuard, Uptime Kuma, Homepage, Caddy (certs
+   restaurats) i DDNS; activa els timers i el servei de firewall:
 
    ```bash
    sudo cp /opt/homelab/systemd/homelab-*.service /opt/homelab/systemd/homelab-*.timer /etc/systemd/system/

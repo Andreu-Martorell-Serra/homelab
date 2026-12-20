@@ -5,8 +5,6 @@ name: homelab
 include:
   - compose/proxy.yml
   - compose/filebrowser.yml
-  - compose/nas-samba.yml
-  - compose/nas-nfs.yml
   - compose/apps/barcodes.yml
   - compose/apps/drawings.yml
   - compose/apps/serrasport.yml
