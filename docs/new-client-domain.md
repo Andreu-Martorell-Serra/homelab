@@ -30,7 +30,7 @@ services:
       - edge
       - client_backend
     volumes:
-      - ${HOMELAB_DIR}/images/apache/apache-hardening.conf:/etc/apache2/conf-enabled/99-homelab.conf:ro
+      - ${HOMELAB_DIR}/images/apache/apache-hardening.conf:/etc/apache2/conf-enabled/zz-homelab.conf:ro
       - ${HOMELAB_DIR}/images/apache/php.ini:/usr/local/etc/php/conf.d/99-homelab.ini:ro
       - /opt/apps/client-web:/var/www/html:ro
     cap_drop: [ALL]

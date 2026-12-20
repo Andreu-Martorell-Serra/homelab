@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Crea directoris d'estat/NAS, permisos i configuració inicial de FileBrowser.
+# Crea directoris d'estat/NAS, permisos i configuració inicial de FileBrowser,
+# Homepage, AdGuard Home, Uptime Kuma i CaptionIt.
 # Ús: sudo bash /opt/homelab/scripts/bootstrap-host.sh
 set -euo pipefail
 
@@ -61,6 +62,32 @@ install -d -m 755 "$CADDY_LOG_DIR"
 install -d -m 750 /var/backups/homelab /var/backups/homelab/dumps
 install -d -m 755 /var/lib/homelab
 install -d -m 700 /etc/homelab
+
+# AdGuard Home: el contenidor corre com a root; conf i work 700 (AdGuard
+# comprova permisos i vol 0700 al directori de treball).
+install -d -m 700 "$STATE_DIR/adguard" "$STATE_DIR/adguard/conf" "$STATE_DIR/adguard/work"
+
+# Uptime Kuma: SQLite a /app/data; el contenidor corre amb PUID:PGID.
+install -d -m 700 -o "$PUID" -g "$PGID" "$STATE_DIR/uptime-kuma"
+
+# Homepage: config YAML propietat de PUID:PGID; còpia inicial de les plantilles.
+install -d -m 700 -o "$PUID" -g "$PGID" "$STATE_DIR/homepage" "$STATE_DIR/homepage/config"
+for f in settings.yaml services.yaml bookmarks.yaml widgets.yaml docker.yaml; do
+    src="$HOMELAB_DIR/homepage/config/$f"
+    dst="$STATE_DIR/homepage/config/$f"
+    if [[ ! -f "$dst" ]]; then
+        if [[ -f "$src" ]]; then
+            install -o "$PUID" -g "$PGID" -m 640 "$src" "$dst"
+        else
+            echo "AVÍS: falta la plantilla $src; no s'ha copiat $f" >&2
+        fi
+    fi
+done
+chown -R "$PUID:$PGID" "$STATE_DIR/homepage"
+
+# CaptionIt: dades crues de PostgreSQL (mai a edge; el dump SQL és el backup).
+# El directori és propietat de root; l'entrypoint de postgres l'ajusta a 999.
+install -d -m 700 "$STATE_DIR/captionit" "$STATE_DIR/captionit/postgres"
 
 # Configuració inicial de FileBrowser (si no existeix)
 if [[ ! -f "$STATE_DIR/filebrowser/config/settings.json" ]]; then

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Aplica les regles UFW base del homelab.
+# Aplica les regles UFW base del homelab i les regles DOCKER-USER per a AdGuard.
 # Ús: sudo bash scripts/apply-ufw.sh
-# Llegeix LAN_CIDR, LAN_IFACE i SSH_ALLOW_WAN de /opt/homelab/.env si existeix.
+# Llegeix LAN_CIDR, LAN_IFACE, LAN_IP i SSH_ALLOW_WAN de /opt/homelab/.env si existeix.
 set -euo pipefail
 
 if [[ ${EUID} -ne 0 ]]; then
@@ -9,7 +9,11 @@ if [[ ${EUID} -ne 0 ]]; then
     exit 1
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${ENV_FILE:-/opt/homelab/.env}"
+if [[ ! -f "$ENV_FILE" && -f "$(dirname "$SCRIPT_DIR")/.env" ]]; then
+    ENV_FILE="$(dirname "$SCRIPT_DIR")/.env"
+fi
 if [[ -f "$ENV_FILE" ]]; then
     # shellcheck disable=SC1090
     set -a; source "$ENV_FILE"; set +a
@@ -49,5 +53,21 @@ ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 2049 proto tcp comment
 # ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 111 proto udp
 # ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 20048 proto tcp
 
+# AdGuard Home: DNS només des de la xarxa local. Els ports publicats amb
+# `ports:` de Docker passen per FORWARD/DOCKER-USER (no per INPUT): la defensa
+# efectiva és la regla DOCKER-USER d'apply-docker-user.sh; aquestes regles UFW
+# són defensa en profunditat i cobreixen el fallback amb network_mode: host.
+ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 53 proto tcp comment 'AdGuard DNS LAN TCP'
+ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 53 proto udp comment 'AdGuard DNS LAN UDP'
+
 ufw --force enable
 ufw status verbose
+
+# Regla DOCKER-USER: 53/tcp i 53/udp només per a LAN_CIDR (si Docker ja hi és).
+if [[ -f "$SCRIPT_DIR/apply-docker-user.sh" ]]; then
+    if command -v iptables >/dev/null 2>&1 && iptables -nL DOCKER-USER >/dev/null 2>&1; then
+        bash "$SCRIPT_DIR/apply-docker-user.sh"
+    else
+        echo "AVÍS: Docker encara no ha creat la cadena DOCKER-USER; executa apply-docker-user.sh després d'instal·lar/arrencar Docker (o habilita homelab-firewall.service)." >&2
+    fi
+fi

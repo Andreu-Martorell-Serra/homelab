@@ -22,12 +22,13 @@ LAN_CIDR=192.0.2.10/24
    `192.0.2.10`. No reenviïs SSH, SMB, NFS, MySQL ni res més.
 3. **DNS**:
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
-     `serrasport`, `portfolio`) → IP pública actual, o `CNAME` cap al teu nom
-     DDNS.
+     `serrasport`, `portfolio`, `flappy`, `captionit`, `homepage`, `uptime`,
+     `adguard`) → IP pública actual, o `CNAME` cap al teu nom DDNS.
    - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
      `scripts/ddns-update.sh`.
    - Clients: que apuntin el seu domini a la IP pública/DDNS (vegeu
      `docs/new-client-domain.md`).
+   - **Mai** no reenviïs el port 53 al router: AdGuard només escolta a la LAN.
 4. **Claus SSH**: al teu PC, `ssh-keygen -t ed25519 -C "homelab"` i copia la
    clau pública a la Pi (`~/.ssh/authorized_keys` de l'usuari `deploy`).
 5. Comprova que l'IP pública que veu Internet coincideix amb la del router:
@@ -114,6 +115,8 @@ LAN_CIDR=192.0.2.10/24
    git clone https://github.com/Andreu-Martorell-Serra/DRAWINGS.git /opt/apps/DRAWINGS
    git clone https://github.com/Andreu-Martorell-Serra/SerraSport.git /opt/apps/SerraSport
    git clone https://github.com/Andreu-Martorell-Serra/Portfolio.git /opt/apps/Portfolio
+   git clone https://github.com/Andreu-Martorell-Serra/FlappyBird.git /opt/apps/FlappyBird
+   git clone https://github.com/Andreu-Martorell-Serra/CaptionIt.git /opt/apps/CaptionIt
    ```
 
 2. **SSH només claus**:
@@ -134,14 +137,24 @@ LAN_CIDR=192.0.2.10/24
    sudo cp /opt/homelab/.env.example /opt/homelab/.env
    sudo chown root:docker /opt/homelab/.env
    sudo chmod 640 /opt/homelab/.env
-   sudo nano /opt/homelab/.env          # posa els TEUS valors (LAN_IFACE, LAN_CIDR...)
+   sudo nano /opt/homelab/.env          # posa els TEUS valors (LAN_IFACE, LAN_CIDR, LAN_IP...)
    sudo bash /opt/homelab/scripts/apply-ufw.sh
    sudo ufw status verbose
    ```
 
    Resultat esperat: entrada per defecte `deny`, sortida `allow`; 22/tcp només
    des de LAN (o `limit` si necessites SSH extern), 80/tcp i 443/tcp/443udp
-   oberts, 445/tcp i 2049/tcp només des de LAN.
+   oberts, 445/tcp, 2049/tcp i 53/tcp+53/udp només des de LAN.
+
+   `apply-ufw.sh` també aplica la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh`)
+   que limita el 53 publicat per AdGuard a `LAN_CIDR` per `LAN_IFACE`. Perquè
+   es reapliqui a cada arrencada (Docker la buida en reiniciar-se):
+
+   ```bash
+   sudo cp /opt/homelab/systemd/homelab-firewall.service /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now homelab-firewall.service
+   sudo iptables -S DOCKER-USER
+   ```
 
 4. **Fail2ban**:
 
@@ -183,9 +196,17 @@ LAN_CIDR=192.0.2.10/24
 
    Valors obligatoris: `HOMELAB_DIR=/opt/homelab`, `APPS_DIR=/opt/apps`,
    `STATE_DIR=/srv/homelab`, `NAS_DATA_DIR=/srv/nas`, `PUID`/`PGID` (1000),
-   `TZ`, `LAN_CIDR`, `LAN_IFACE`, `ACME_EMAIL`, `DOMAIN`, `*_DOMAIN`,
-   `CADDY_LOG_DIR=/var/log/caddy`, contrasenyes úniques de MySQL i FileBrowser.
-   Genera contrasenyes amb `openssl rand -base64 32 | tr -d '/+='`.
+   `TZ`, `LAN_CIDR`, `LAN_IFACE`, `LAN_IP`, `ACME_EMAIL`, `DOMAIN`, `*_DOMAIN`,
+   `CADDY_LOG_DIR=/var/log/caddy`, contrasenyes úniques de MySQL, PostgreSQL de
+   CaptionIt, JWT de CaptionIt i FileBrowser. Genera contrasenyes amb
+   `openssl rand -base64 32 | tr -d '/+='`; per a `CAPTIONIT_DB_PASSWORD` fes
+   servir `openssl rand -hex 32` (URL-safe) i per als hashes `basic_auth` de
+   Caddy (`CAPTIONIT/HOMEPAGE/UPTIME_KUMA_BASIC_AUTH_HASH`) genera'ls amb
+   `docker run --rm caddy:2.10.2 caddy hash-password` i posa'ls **entre
+   cometes simples** (`'$2a$14$...'`) perquè Compose no interpoli els `$`.
+   `COMPOSE_PROFILES` per defecte és `apps,nfs`; afegeix-hi `sites` i
+   `monitoring` quan vulguis Portfolio/FlappyBird, AdGuard, Uptime Kuma i
+   Homepage.
 
 3. **Bootstrap de directoris i permisos**:
 
@@ -240,10 +261,12 @@ LAN_CIDR=192.0.2.10/24
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
    ```
 
-## Fase 5 — Projectes web: Barcodes, DRAWINGS, Apache/PHP i Tomcat
+## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport, Portfolio, FlappyBird, CaptionIt i plantilles
 
-Activa els perfils al `.env`: `COMPOSE_PROFILES=apps,nfs` (les plantilles
-Apache/Tomcat queden al perfil `templates` i no s'aixequen soles).
+Activa els perfils al `.env`: `COMPOSE_PROFILES=apps,nfs` per defecte; afegeix-hi
+`sites` (Portfolio i FlappyBird) i `monitoring` (AdGuard, Uptime Kuma i Homepage)
+quan els vulguis. Les plantilles Apache/Tomcat queden al perfil `templates` i no
+s'aixequen soles.
 
 1. **Barcodes** (Java 25, contenidor propi):
 
@@ -278,9 +301,45 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles).
 
 4. **Portfolio** (opcional, estàtic): per defecte està amb perfil `sites`. Si el
    vols, afegeix `sites` a `COMPOSE_PROFILES` o aixeca'l amb
-   `docker compose --profile sites up -d portfolio`.
+   `docker compose --profile sites up -d portfolio` i renombra
+   `proxy/sites/35-portfolio.caddy.disabled` a `.caddy`.
 
-5. **Plantilla Apache + PHP** (per a un client/projecte PHP):
+5. **FlappyBird** (export web estàtic de Godot, perfil `sites`):
+
+   ```bash
+   sudo bash /opt/homelab/scripts/extract-flappybird.sh   # llegeix ${APPS_DIR}/FlappyBird/Games/FlappyBird-Web.zip
+   ls -lh /opt/apps/FlappyBird/web                        # index.html, Flappy Bird.wasm, Flappy Bird.pck...
+   cd /opt/homelab && docker compose --profile sites up -d flappybird
+   ```
+
+   El script extreu el ZIP a `${APPS_DIR}/FlappyBird/web`, renombra
+   `Flappy Bird.html` → `index.html` i deixa la resta de noms amb espais tal
+   qual. Apache serveix `.wasm` com `application/wasm` i `.pck` com
+   `application/octet-stream` (`images/apache/flappybird.conf`). Caddy:
+   `45-flappybird.caddy` → `flappybird:80`. Cal WebGL2 al navegador.
+
+6. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`):
+
+   ```bash
+   cd /opt/homelab
+   docker compose --profile apps up -d --build captionit-db captionit-postgrest captionit-sse captionit-web
+   docker compose ps
+   curl -I https://captionit.example.com           # 401 (basic_auth) -> amb credencials, 200
+   ```
+
+   - El build del frontend el fa `images/captionit/web.Dockerfile` (Node 22 →
+     Apache) amb `VITE_API_URL=/api`, `VITE_SSE_URL=/sse/events` i
+     `VITE_BROADCAST_URL=/sse`; no cal compilar res a mà.
+   - `captionit-db` només és a `captionit_backend`; els scripts `initdb` de la
+     imatge s'executen amb el volum buit (`${STATE_DIR}/captionit/postgres`).
+   - Caddy (`50-captionit.caddy`) serveix web, `/api/*` (PostgREST) i `/sse/*`
+     (SSE amb `flush_interval -1`) al mateix domini, amb `basic_auth` a tot el
+     lloc. **No treguis el `basic_auth`** fins que s'endureixin els rols/RLS i
+     els endpoints `/broadcast`, `/answers` i `/votes` del SSE.
+   - Prova el stream SSE més de 2 minuts (`curl -N -u ... https://captionit.example.com/sse/events`)
+     i comprova `/sse/health` i `/api/templates` (sense capçaleres CORS).
+
+7. **Plantilla Apache + PHP** (per a un client/projecte PHP):
 
    ```bash
    # Copia la carpeta del projecte a sites/template o munta'n una de pròpia
@@ -291,7 +350,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles).
    `proxy/sites/80-apache-template.caddy`, posa el domini, valida i recarrega
    Caddy (com a `docs/new-client-domain.md`).
 
-6. **Plantilla Tomcat** (WAR Java):
+8. **Plantilla Tomcat** (WAR Java):
 
    ```bash
    cp /ruta/app.war /opt/homelab/tomcat/webapps/app.war
@@ -302,6 +361,61 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles).
    Per a un client nou, copia el servei de `compose/templates/` a
    `compose/apps/<client>.yml`, canvia noms, xarxa i upstream; no reutilitzis el
    mateix contenidor entre clients.
+
+## Fase 5b — AdGuard Home, Uptime Kuma i Homepage (perfil `monitoring`)
+
+1. Afegeix `monitoring` a `COMPOSE_PROFILES` (o usa `--profile monitoring`) i
+   aixeca els serveis:
+
+   ```bash
+   cd /opt/homelab
+   docker compose --profile monitoring up -d adguard uptime-kuma homepage docker-socket-proxy
+   docker compose ps
+   ```
+
+2. **AdGuard Home** (DNS LAN + bloqueig):
+
+   - Obre el panell **només des de la LAN**: `https://adguard.example.com`
+     (Caddy permet `private_ranges` i retorna 404 a la resta) o per túnel SSH.
+   - Completa l'assistent inicial: usuari/contrasenya forts, upstream DNS
+     (p. ex. Quad9/Cloudflare), bootstrap DNS, llistes de bloqueig, retenció
+     del query log curta (24–72 h), **DHCP desactivat** (el router continua
+     fent DHCP).
+   - Comprova que l'host no depèn només d'AdGuard per resoldre (mantén un
+     resolver alternatiu) i que `sudo ss -lntup | grep ':53 '` mostra el bind a
+     `${LAN_IP}:53` (Docker) sense conflicte amb `systemd-resolved`
+     (`127.0.0.53`). Si cal, `DNSStubListener=no` i apunta `/etc/resolv.conf`
+     a `/run/systemd/resolve/resolv.conf`.
+   - Al router, posa el DNS del DHCP a `LAN_IP` (i revisa IPv6 perquè no
+     bypassi AdGuard). Des de fora de la LAN, 53/tcp i 53/udp no han de
+     respondre; comprova-ho.
+   - Guarda les credencials al gestor de contrasenyes i posa-les també a
+     `.env` (`HOMEPAGE_VAR_ADGUARD_USER` / `HOMEPAGE_VAR_ADGUARD_PASSWORD`).
+
+3. **Uptime Kuma**:
+
+   - Obre `https://uptime.example.com` (basic_auth de Caddy; usuari/hash a
+     `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
+   - Crea els monitors: HTTP interns (`barcodes:8080/health`, `drawings-app:8080`,
+     `serrasport:80`, `portfolio:80`, `flappybird:80`, `captionit-web:80`,
+     `captionit-sse:3001/health`, `captionit-postgrest:3000`, `filebrowser:8080`),
+     DNS/TCP 53 a `LAN_IP`, Samba 445, NFS 2049, HTTPS públics de cada domini.
+   - Configura almenys un canal de notificació (ntfy/Telegram/Discord/SMTP) i
+     crea una status page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
+   - Prova el login i les actualitzacions en temps real (WebSocket) a través de
+     Caddy.
+
+4. **Homepage**:
+
+   - Els YAML versionats a `homepage/config/` es copien a
+     `${STATE_DIR}/homepage/config` al `bootstrap-host.sh` (només si no
+     existeixen). Edita els de `${STATE_DIR}/homepage/config` si vols canvis.
+   - Obre `https://home.example.com` (basic_auth de Caddy). Comprova que els
+     widgets d'AdGuard, FileBrowser i Uptime Kuma carreguen (credencials
+     `HOMEPAGE_VAR_*` a `.env`) i que l'estat dels contenidors surt pel
+     `docker-socket-proxy` (només lectura; `/images/json` ha de retornar 403).
+   - Revisa que `HOMEPAGE_ALLOWED_HOSTS` inclogui `${HOMEPAGE_DOMAIN}` (ja es
+     passa des del compose).
 
 ## Fase 6 — NAS: Samba, NFS i FileBrowser
 
@@ -388,14 +502,21 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles).
    # Guarda una còpia d'aquesta contrasenya FORA de la Raspberry!
    sudo cp /opt/homelab/scripts/backup.env.example /etc/homelab/backup.env
    sudo chmod 600 /etc/homelab/backup.env && sudo nano /etc/homelab/backup.env
+   # Revisa MYSQL_CONTAINERS, POSTGRES_CONTAINERS (homelab-captionit-db),
+   # STOP_UPTIME_KUMA_FOR_BACKUP=1 i CRITICAL_NAS_PATHS
    sudo bash /opt/homelab/scripts/init-backup-target.sh
    sudo cp /opt/homelab/systemd/homelab-backup.* /etc/systemd/system/
+   sudo cp /opt/homelab/systemd/homelab-firewall.service /etc/systemd/system/ 2>/dev/null || true
    sudo systemctl daemon-reload && sudo systemctl enable --now homelab-backup.timer
    sudo systemctl start homelab-backup.service
    journalctl -u homelab-backup -n 50 --no-pager
    ```
 
-   Detall i recuperació a [`docs/backup-restore.md`](backup-restore.md).
+   El backup fa `mysqldump` de DRAWINGS, `pg_dumpall --clean --if-exists` de
+   CaptionIt, atura breument FileBrowser i Uptime Kuma per copiar les seves BD
+   (bbolt/SQLite) de forma consistent i exclou les dades crues de
+   `${STATE_DIR}/drawings/mysql` i `${STATE_DIR}/captionit/postgres`. Detall i
+   recuperació a [`docs/backup-restore.md`](backup-restore.md).
 
 3. **Comprovació final global**:
 

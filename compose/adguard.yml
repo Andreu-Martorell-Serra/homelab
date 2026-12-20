@@ -1,0 +1,40 @@
+services:
+  adguard:
+    # AdGuard Home (DNS + bloqueig de publicitat/telemetria) en mode bridge.
+    # Publica 53/tcp i 53/udp NOMÉS a la IP de LAN (${LAN_IP}); el panell web
+    # (3000) no es publica mai: només s'hi arriba per Caddy (edge, allowlist
+    # LAN) o des de dins de les xarxes Docker. Cal una regla DOCKER-USER
+    # (scripts/apply-ufw.sh) perquè Docker pot saltar-se UFW en ports publicats.
+    image: adguard/adguardhome:v1.0.2
+    container_name: homelab-adguard
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    ports:
+      - "${LAN_IP:?Set LAN_IP in .env}:53:53/tcp"
+      - "${LAN_IP:?Set LAN_IP in .env}:53:53/udp"
+    networks:
+      - edge
+      - dns_egress
+    volumes:
+      - ${STATE_DIR}/adguard/conf:/opt/adguardhome/conf
+      - ${STATE_DIR}/adguard/work:/opt/adguardhome/work
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

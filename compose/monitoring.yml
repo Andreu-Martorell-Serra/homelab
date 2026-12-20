@@ -1,0 +1,161 @@
+services:
+  docker-socket-proxy:
+    # Proxy de només lectura perquè Homepage pugui veure l'estat dels
+    # contenidors sense muntar el socket Docker a Homepage. Només és a la
+    # xarxa interna 'socket_proxy'; el socket es munta en només lectura.
+    image: ghcr.io/tecnativa/docker-socket-proxy:3.4
+    container_name: homelab-docker-socket-proxy
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    networks:
+      - socket_proxy
+    environment:
+      # Només les lectures necessàries; POST/EXEC/imatges/etc. denegats.
+      CONTAINERS: "1"
+      NETWORKS: "1"
+      INFO: "1"
+      VERSION: "1"
+      PING: "1"
+      POST: "0"
+      EXEC: "0"
+      AUTH: "0"
+      SECRETS: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      CONFIGS: "0"
+      DISTRIBUTION: "0"
+      EVENTS: "0"
+      IMAGES: "0"
+      NODES: "0"
+      PLUGINS: "0"
+      SERVICES: "0"
+      SESSION: "0"
+      SWARM: "0"
+      SYSTEM: "0"
+      TASKS: "0"
+      VOLUMES: "0"
+      ALLOW_START: "0"
+      ALLOW_STOP: "0"
+      ALLOW_RESTARTS: "0"
+      ALLOW_PAUSE: "0"
+      ALLOW_UNPAUSE: "0"
+      LOG_LEVEL: "info"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2375/version"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  uptime-kuma:
+    # Monitorització i alertes. SQLite a /app/data (NVMe local, mai NFS).
+    # L'usuari PUID:PGID ha de ser propietari del directori (bootstrap-host.sh);
+    # backup.sh atura breument el contenidor per copiar SQLite de forma consistent.
+    image: louislam/uptime-kuma:2.5.13
+    container_name: homelab-uptime-kuma
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    # 'edge' per publicar-lo via Caddy i monitoritzar serveis interns;
+    # 'monitoring' amb sortida per comprovacions HTTPS públiques i alertes.
+    networks:
+      - edge
+      - monitoring
+    volumes:
+      - ${STATE_DIR}/uptime-kuma:/app/data
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      NODE_OPTIONS: "--max-old-space-size=160"
+      UPTIME_KUMA_PORT: "3001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3001/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  homepage:
+    # Panell d'inici. No té login propi: Caddy el protegeix amb basic_auth.
+    image: ghcr.io/gethomepage/homepage:v2.10.0
+    container_name: homelab-homepage
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    depends_on:
+      docker-socket-proxy:
+        condition: service_healthy
+    # 'edge' per widgets interns; 'monitoring' amb sortida; 'socket_proxy'
+    # (interna) només per parlar amb docker-socket-proxy.
+    networks:
+      - edge
+      - monitoring
+      - socket_proxy
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Madrid}
+      NODE_OPTIONS: "--max-old-space-size=160"
+      # Obligatori: Homepage rebutja peticions amb un Host no llistat.
+      # localhost/127.0.0.1 només per al healthcheck intern del contenidor.
+      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_DOMAIN:?Set HOMEPAGE_DOMAIN in .env},localhost,127.0.0.1
+      LOG_TARGETS: stdout
+      # Dominis per als enllaços de services.yaml/bookmarks.yaml (plantilles
+      # versionades sense cap secret ni domini hardcodejat).
+      HOMEPAGE_VAR_BARCODES_DOMAIN: ${BARCODES_DOMAIN:?Set BARCODES_DOMAIN in .env}
+      HOMEPAGE_VAR_DRAWINGS_DOMAIN: ${DRAWINGS_DOMAIN:?Set DRAWINGS_DOMAIN in .env}
+      HOMEPAGE_VAR_SERRASPORT_DOMAIN: ${SERRASPORT_DOMAIN:?Set SERRASPORT_DOMAIN in .env}
+      HOMEPAGE_VAR_PORTFOLIO_DOMAIN: ${PORTFOLIO_DOMAIN:?Set PORTFOLIO_DOMAIN in .env}
+      HOMEPAGE_VAR_FLAPPYBIRD_DOMAIN: ${FLAPPYBIRD_DOMAIN:?Set FLAPPYBIRD_DOMAIN in .env}
+      HOMEPAGE_VAR_CAPTIONIT_DOMAIN: ${CAPTIONIT_DOMAIN:?Set CAPTIONIT_DOMAIN in .env}
+      HOMEPAGE_VAR_FILES_DOMAIN: ${FILES_DOMAIN:?Set FILES_DOMAIN in .env}
+      HOMEPAGE_VAR_HOMEPAGE_DOMAIN: ${HOMEPAGE_DOMAIN:?Set HOMEPAGE_DOMAIN in .env}
+      HOMEPAGE_VAR_UPTIME_KUMA_DOMAIN: ${UPTIME_KUMA_DOMAIN:?Set UPTIME_KUMA_DOMAIN in .env}
+      HOMEPAGE_VAR_ADGUARD_DOMAIN: ${ADGUARD_DOMAIN:?Set ADGUARD_DOMAIN in .env}
+      HOMEPAGE_VAR_LAN_IP: ${LAN_IP:?Set LAN_IP in .env}
+      # Credencials dels widgets (es resolen amb {{HOMEPAGE_VAR_*}} als YAML).
+      HOMEPAGE_VAR_ADGUARD_USER: ${HOMEPAGE_VAR_ADGUARD_USER:-admin}
+      HOMEPAGE_VAR_ADGUARD_PASSWORD: ${HOMEPAGE_VAR_ADGUARD_PASSWORD:-CHANGE_ME_ADGUARD_ADMIN_PASSWORD}
+      HOMEPAGE_VAR_FILEBROWSER_USER: ${HOMEPAGE_VAR_FILEBROWSER_USER:-admin}
+      HOMEPAGE_VAR_FILEBROWSER_PASSWORD: ${HOMEPAGE_VAR_FILEBROWSER_PASSWORD:-CHANGE_ME_FILEBROWSER_STRONG_PASSWORD}
+      HOMEPAGE_VAR_UPTIME_KUMA_SLUG: ${HOMEPAGE_VAR_UPTIME_KUMA_SLUG:-homelab}
+    volumes:
+      - ${STATE_DIR}/homepage/config:/app/config
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

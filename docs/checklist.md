@@ -15,10 +15,13 @@
 ## Seguretat de l'host
 
 - [ ] `sudo ufw status verbose`: incoming `deny`; només 22/tcp des de LAN
-      (o limit), 80/tcp, 443/tcp, 443/udp; 445/tcp i 2049/tcp **només** des de
-      `LAN_CIDR`.
+      (o limit), 80/tcp, 443/tcp, 443/udp; 445/tcp, 2049/tcp i 53/tcp+53/udp
+      **només** des de `LAN_CIDR`.
+- [ ] `sudo iptables -S DOCKER-USER` mostra la cadena `HOMELAB-DOCKER-USER`
+      (53 només des de `LAN_CIDR` per `LAN_IFACE`) i
+      `systemctl is-enabled homelab-firewall.service` està actiu.
 - [ ] Ports oberts a Internet des de fora (escàner extern o `nmap -Pn <IP>` des
-      d'una xarxa externa): només 80 i 443. 22, 445, 2049, 3306, 8080, 8083,
+      d'una xarxa externa): només 80 i 443. 22, 53, 445, 2049, 3306, 8080, 8083,
       5432, 3000, 3001, 5173 han de sortir filtrats/tancats.
 - [ ] `sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin|pubkeyauthentication'`:
       `passwordauthentication no`, `permitrootlogin no`, `pubkeyauthentication yes`.
@@ -28,8 +31,9 @@
 - [ ] `sudo fail2ban-client -t` sense errors; `sudo fail2ban-regex /var/log/caddy/access.log /etc/fail2ban/filter.d/caddy-auth.conf`
       reconeix línies 401/403 de `/api/login`.
 - [ ] `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` OK.
-- [ ] Cap servei excepte Caddy té ports publicats: `docker compose ps` i
-      `ss -lntp` (Samba 445 i NFS 2049 són a l'host, només LAN).
+- [ ] Cap servei excepte Caddy (80/443) i AdGuard (53 a `LAN_IP`) té ports
+      publicats: `docker compose ps` i `ss -lntp` (Samba 445 i NFS 2049 són a
+      l'host, només LAN; el 3000 d'AdGuard no es publica mai).
 - [ ] Els contenidors tenen `cap_drop`, `no-new-privileges`, límits i, si
       escau, `read_only` (revisa `docker inspect`).
 - [ ] `.env` és `root:docker` 640, `/etc/homelab/*` i el repo restic tenen
@@ -70,7 +74,11 @@
       mostra l'últim snapshot.
 - [ ] `sudo restic ... check` sense errors (mensual).
 - [ ] Els dumps SQL existeixen a `/var/backups/homelab/dumps/` i tenen permisos
-      600.
+      600, inclòs `postgres-homelab-captionit-db.sql` (`pg_dumpall --clean
+      --if-exists`).
+- [ ] El backup atura i rearrenca FileBrowser i Uptime Kuma (SQLite/bbolt
+      consistents) i exclou `${STATE_DIR}/drawings/mysql` i
+      `${STATE_DIR}/captionit/postgres` del restic.
 - [ ] Tens una còpia de `/etc/homelab/restic-password` i `.env` **fora** de la Pi.
 - [ ] Test de restauració trimestral documentat (vegeu `docs/backup-restore.md`).
 - [ ] Còpia addicional offsite del repo restic o de les dades crítiques (3-2-1).
@@ -87,6 +95,41 @@
       contrasenyes; usuari `nas` de Samba amb contrasenya forta.
 - [ ] Els fitxers creats per FileBrowser/Samba/NFS mantenen propietari
       `PUID:PGID` i permisos coherents.
+
+## Serveis nous (AdGuard, Uptime Kuma, Homepage, CaptionIt, FlappyBird)
+
+- [ ] **AdGuard**: `https://adguard.example.com` només respon des de la LAN
+      (des d'una IP pública ha de donar 404); `dig @192.0.2.10 example.com`
+      resol i un domini de la llista de bloqueig retorna bloqueig; el panell no
+      és accessible per `http://LAN_IP:3000`; el DHCP del router apunta a
+      `LAN_IP`; `dig @<IP pública> example.com` **no** respon.
+- [ ] AdGuard té upstreams/bootstrap alternatius i l'host pot resoldre DNS si
+      AdGuard cau; retenció del query log limitada (24–72 h).
+- [ ] **Uptime Kuma**: `https://uptime.example.com` demana `basic_auth` de
+      Caddy, el login i les actualitzacions en temps real funcionen, hi ha
+      monitors dels serveis i almenys un canal de notificació provat, i la
+      status page existeix (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
+- [ ] **Homepage**: `https://home.example.com` demana `basic_auth`; es veuen
+      tots els serveis i els widgets d'AdGuard/FileBrowser/Uptime Kuma carreguen;
+      l'estat dels contenidors surt pel `docker-socket-proxy` (prova que
+      `/images/json` retorna 403); `HOMEPAGE_ALLOWED_HOSTS` inclou el domini.
+- [ ] **CaptionIt**: `https://captionit.example.com` demana `basic_auth`;
+      `/api/templates` retorna JSON sense `Access-Control-Allow-Origin`;
+      `/sse/health` retorna `{"status":"ok"}`; un stream `/sse/events` aguanta
+      més de 2 minuts; un cos > 256 KB retorna 413; el joc funciona amb 2
+      navegadors. Els endpoints `/broadcast`, `/answers` i `/votes` **no** són
+      accessibles sense el `basic_auth` (no treure'l fins endureix RLS/endpoints).
+- [ ] **CaptionIt DB**: `captionit-db` només és a `captionit_backend` (mai a
+      `edge`); `pg_dumpall` del backup es pot restaurar en un volum nou; els
+      scripts `initdb` no es re-executen amb el volum ple.
+- [ ] **FlappyBird**: `scripts/extract-flappybird.sh` executat;
+      `https://flappy.example.com` carrega el joc (WebGL2); `.wasm` surt com
+      `application/wasm` i `.pck` com `application/octet-stream`; Apache retorna
+      `Server: Apache` sense versió.
+- [ ] **Portfolio** (si s'activa): perfil `sites`, `35-portfolio.caddy` renombrat,
+      domini i certificat OK.
+- [ ] **RAM**: `docker stats --no-stream` amb tots els serveis actius dins dels
+      límits i amb marge suficient (vegeu el pressupost del `README.md`).
 
 ## Alta d'un nou domini de client
 

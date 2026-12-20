@@ -1,0 +1,55 @@
+# CaptionIt — un sol domini (mateix origen) per a web, API i SSE.
+#
+# SEGURETAT: el model d'autenticació del projecte no és apte per a exposició
+# oberta (endpoints /broadcast, /answers i /votes sense auth i RLS permissiva).
+# Per això tota la web va protegida amb basic_auth de Caddy. El navegador
+# recorda les credencials del realm i les envia també a EventSource/fetch del
+# mateix origen. Si algun dia s'endureix l'aplicació, es pot treure el bloc
+# basic_auth. Els 401 repetits entren al filtre caddy-auth de Fail2ban.
+{$CAPTIONIT_DOMAIN} {
+	import security_headers
+	import log_common
+
+	header X-Robots-Tag "noindex, nofollow"
+
+	basic_auth {
+		{$CAPTIONIT_BASIC_AUTH_USER} {$CAPTIONIT_BASIC_AUTH_HASH}
+	}
+
+	# Límit de cos per a tot el lloc (les escriptures són JSON petits).
+	request_body {
+		max_size 256KB
+	}
+
+	# PostgREST: /api/* -> http://captionit-postgrest:3000/* (treu el prefix)
+	handle_path /api/* {
+		reverse_proxy captionit-postgrest:3000 {
+			# Mateix origen: no cal CORS. Tot i que PostgREST té l'origen
+			# permès configurat, n'eliminem les capçaleres a la resposta.
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Max-Age
+		}
+	}
+
+	# Servei SSE: /sse/* -> http://captionit-sse:3001/* (treu el prefix)
+	# /sse/events -> /events, /sse/broadcast -> /broadcast, /sse/health -> /health
+	handle_path /sse/* {
+		reverse_proxy captionit-sse:3001 {
+			# Streaming sense buffering (imprescindible per a SSE)
+			flush_interval -1
+			# Elimina les capçaleres CORS wildcard de l'upstream
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+		}
+	}
+
+	# Frontend estàtic (build Vite multi-pàgina servit per Apache)
+	handle {
+		reverse_proxy captionit-web:80
+	}
+}

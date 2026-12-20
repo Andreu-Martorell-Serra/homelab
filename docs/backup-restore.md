@@ -11,12 +11,15 @@
   - `/etc/homelab`, `/etc/ssh/sshd_config.d`, `/etc/ufw`, `/etc/fail2ban`,
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
   - `/srv/homelab` (estat persistent: Caddy data/certs, FileBrowser
-    db/config, Samba state). El directori de dades crues de MySQL s'exclou
-    perquè la còpia consistent és el dump SQL.
-  - Dumps de bases de dades a `/var/backups/homelab/dumps` (MySQL de DRAWINGS,
-    i opcionalment PostgreSQL si més endavant desplegues CaptionIt o un altre
-    servei): `mysqldump --single-transaction --routines --triggers --all-databases`
-    i `pg_dumpall` segons contenidors actius.
+    db/config, Samba state, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
+    Homepage YAML, estat de CaptionIt). Els directoris de dades crues de MySQL
+    (`drawings/mysql`) i PostgreSQL (`captionit/postgres`) s'exclouen perquè la
+    còpia consistent és el dump SQL.
+  - Dumps de bases de dades a `/var/backups/homelab/dumps` (MySQL de DRAWINGS
+    i PostgreSQL de CaptionIt, configurats a `MYSQL_CONTAINERS` i
+    `POSTGRES_CONTAINERS` de `backup.env`): `mysqldump --single-transaction
+    --routines --triggers --events --all-databases` i `pg_dumpall --clean
+    --if-exists` segons contenidors actius.
   - Rutes crítiques del NAS que triïs (`CRITICAL_NAS_PATHS`, p. ex.
     `/srv/nas/general/documents`). La microSD no pot contenir tot 1 TB; tria
     carpetes crítiques o activa una còpia externa addicional.
@@ -60,11 +63,17 @@ d'escriptura.
    buit a NVMe) i que queda espai lliure.
 2. Crea els dumps SQL a `/var/backups/homelab/dumps/<timestamp>`.
    - MySQL: executa `mysqldump` dins del contenidor MySQL si està corrent.
-   - PostgreSQL (opcional): `pg_dumpall` per cada contenidor llistat.
+   - PostgreSQL: `pg_dumpall --clean --if-exists` per cada contenidor llistat a
+     `POSTGRES_CONTAINERS` (per defecte `homelab-captionit-db`).
    - Els dumps tenen permisos `600`.
 3. Atura breument FileBrowser (si està corrent i `STOP_FILEBROWSER_FOR_BACKUP=1`)
-   per copiar `filebrowser.db` de forma consistent, i el torna a engegar.
-4. Executa `restic backup` amb les rutes i exclusions definides.
+   per copiar `filebrowser.db` de forma consistent, i Uptime Kuma (si està
+   corrent i `STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
+   consistent; els torna a engegar tan aviat com acaba la còpia.
+4. Executa `restic backup` amb les rutes i exclusions definides (exclou les
+   dades crues de MySQL/PostgreSQL, la contrasenya de restic i el directori de
+   dumps dins de `/srv/homelab`; els dumps sí que s'inclouen des de
+   `/var/backups/homelab/dumps`).
 5. Un cop per setmana (controlat per estat a `/var/lib/homelab`) executa
    `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune`.
 6. Un cop al mes executa `restic check` (llegeix i verifica la integritat).
@@ -146,42 +155,65 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
    NVMe/LVM reconstruït els UUID canviarien i el sistema no arrencaria); si el
    vols consultar, extreu-lo a mà amb `restic restore ... --include /etc/fstab --target /tmp/restore`.
 
-5. Aixeca la base de dades i importa el dump SQL abans d'arrencar l'aplicació:
+5. Aixeca la base de dades i importa els dumps SQL abans d'arrencar les
+   aplicacions:
 
    ```bash
    cd /opt/homelab
    sudo bash scripts/bootstrap-host.sh
-   docker compose up -d drawings-mysql
-   # espera que estigui healthy
-   docker compose ps drawings-mysql
+   docker compose up -d drawings-mysql captionit-db
+   # espera que estiguin healthy
+   docker compose ps drawings-mysql captionit-db
+   # MySQL DRAWINGS (--all-databases)
    cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
      docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+   # PostgreSQL CaptionIt: atura PostgREST/SSE mentre importes (el dump és
+   # --clean --if-exists: rols, esquema i dades; els avisos benignes de
+   # DROP/CREATE del rol 'postgres' són normals)
+   docker compose stop captionit-postgrest captionit-sse || true
+   cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-captionit-db.sql | \
+     docker compose exec -T captionit-db psql -U postgres -d postgres
    docker compose up -d
    ```
 
-   (El dump és `--all-databases`; si el volum de MySQL és nou, això restaura
-   esquema i dades.)
+   (Si el volum de MySQL o PostgreSQL és nou, això restaura esquema i dades.
+   Els scripts `initdb` de CaptionIt només s'executen amb el volum buit; no es
+   tornen a executar en restaurar el dump.)
 
 6. Restaura Samba: el directori state ja inclou la base d'usuaris; si no,
-   executa `scripts/set-samba-user.sh`. Verifica FileBrowser, Caddy (certs
-   restaurats), DDNS i activa els timers:
+   executa `scripts/set-samba-user.sh`. Verifica FileBrowser, AdGuard, Uptime
+   Kuma, Homepage, Caddy (certs restaurats), DDNS i activa els timers i el
+   servei de firewall:
 
    ```bash
    sudo cp /opt/homelab/systemd/homelab-*.service /opt/homelab/systemd/homelab-*.timer /etc/systemd/system/
    sudo systemctl daemon-reload
-   sudo systemctl enable --now homelab-backup.timer homelab-ddns.timer
+   sudo systemctl enable --now homelab-backup.timer homelab-ddns.timer homelab-firewall.service
    sudo bash /opt/homelab/scripts/healthcheck.sh
    ```
+
+   Comprova els permisos restaurats: `uptime-kuma` i `homepage` són de
+   `PUID:PGID` (700), `adguard` i `captionit` són de root (700), i `.env` és
+   `root:docker` 640. Si AdGuard no resol, revisa `${STATE_DIR}/adguard/conf/AdGuardHome.yaml`
+   i els upstreams.
 
 7. Comprova DNS/ports al router (80/443) i que els certificats es renoven
    (Caddy els té a `/srv/homelab/caddy/data`).
 
-### Cas C — Recuperar només la base de dades
+### Cas C — Recuperar només una base de dades
 
 ```bash
 ls -1 /var/backups/homelab/dumps/ | tail
+# MySQL DRAWINGS
 cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
   docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+# PostgreSQL CaptionIt (atura abans PostgREST/SSE)
+docker compose stop captionit-postgrest captionit-sse || true
+cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-captionit-db.sql | \
+  docker compose exec -T captionit-db psql -U postgres -d postgres
+docker compose up -d captionit-postgrest captionit-sse
+# Uptime Kuma / FileBrowser: atura el contenidor, copia el fitxer de
+# ${STATE_DIR}/... restaurat i torna'l a engegar (mai copiar en calent).
 ```
 
 ## Test de restauració recomanat

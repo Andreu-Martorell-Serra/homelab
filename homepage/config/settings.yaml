@@ -1,0 +1,11 @@
+# Configuració de Homepage (plantilla versionada; bootstrap-host.sh la copia a
+# ${STATE_DIR}/homepage/config si encara no existeix).
+# Els secrets i dominis surten de variables HOMEPAGE_VAR_* del .env mitjançant
+# la sintaxi {{HOMEPAGE_VAR_NOM}} (Homepage les substitueix en llegir els YAML).
+title: Homelab
+language: ca
+theme: dark
+color: slate
+target: _blank
+disableIndexing: true
+statusStyle: dot

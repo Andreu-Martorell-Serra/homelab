@@ -1,0 +1,14 @@
+# Widgets d'informació de la capçalera.
+- resources:
+    label: Sistema
+    cpu: true
+    memory: true
+    disk: /
+- datetime:
+    text_size: xl
+    format:
+      timeStyle: short
+      dateStyle: medium
+- search:
+    provider: duckduckgo
+    target: _blank

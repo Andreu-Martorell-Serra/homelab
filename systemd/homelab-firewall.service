@@ -1,0 +1,14 @@
+[Unit]
+Description=Homelab DOCKER-USER firewall rules (AdGuard DNS només LAN)
+Documentation=file:///opt/homelab/security/ufw/README.md
+After=docker.service network-online.target
+Wants=docker.service
+ConditionPathExists=/opt/homelab/scripts/apply-docker-user.sh
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/homelab/scripts/apply-docker-user.sh
+
+[Install]
+WantedBy=multi-user.target

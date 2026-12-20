@@ -1,6 +1,8 @@
 # Exclusions restic (patrons restic/gitignore)
 # Estat cru de MySQL: la còpia consistent és el dump SQL
 /srv/homelab/drawings/mysql/**
+# Estat cru de PostgreSQL de CaptionIt: la còpia consistent és pg_dumpall
+/srv/homelab/captionit/postgres/**
 # La contrasenya del repo restic no s'hi ha de guardar a dins
 /etc/homelab/restic-password
 # Logs i cau

@@ -10,10 +10,16 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy (container)
                                               ├─ drawings.example.com   → drawings-app:8080
                                               ├─ serrasport.example.com → serrasport:80
                                               ├─ portfolio.example.com  → portfolio:80
+                                              ├─ flappy.example.com     → flappybird:80
+                                              ├─ captionit.example.com  → web / postgrest:3000 / sse:3001
                                               ├─ files.example.com      → filebrowser:8080
+                                              ├─ home.example.com       → homepage:3000 (basic_auth)
+                                              ├─ uptime.example.com     → uptime-kuma:3001 (basic_auth)
+                                              ├─ adguard.example.com    → adguard:3000 (només LAN)
                                               └─ cliente.com            → apache-cliente:80
 
 Client (SMB/NFS, només LAN) ──► Samba :445 / NFS :2049 ──► /srv/nas (NVMe)
+Client (DNS, només LAN)     ──► AdGuard :53 (LAN_IP) ──► upstream DNS (dns_egress)
 ```
 
 ### Tipus de domini suportats
@@ -32,8 +38,10 @@ Client (SMB/NFS, només LAN) ──► Samba :445 / NFS :2049 ──► /srv/nas
 
 Per a comoditat, els noms dels serveis propis són variables a `.env`
 (`BARCODES_DOMAIN`, `DRAWINGS_DOMAIN`, `FILES_DOMAIN`, `SERRASPORT_DOMAIN`,
-`PORTFOLIO_DOMAIN`) i el `Caddyfile` els interpola amb `{$VAR}`. Els dominis de
-clients es poden escriure directament al seu fitxer `.caddy`.
+`PORTFOLIO_DOMAIN`, `FLAPPYBIRD_DOMAIN`, `CAPTIONIT_DOMAIN`,
+`HOMEPAGE_DOMAIN`, `UPTIME_KUMA_DOMAIN`, `ADGUARD_DOMAIN`) i el `Caddyfile`
+els interpola amb `{$VAR}`. Els dominis de clients es poden escriure
+directament al seu fitxer `.caddy`.
 
 ### TLS / ACME
 
@@ -69,13 +77,19 @@ clients es poden escriure directament al seu fitxer `.caddy`.
 | `edge` | sí | Caddy + serveis publicats | Ingress només des de Caddy; sense sortida a Internet per als serveis |
 | `egress` | no | Només Caddy | ACME, OCSP, resolució DNS de Let's Encrypt |
 | `drawings_backend` | sí | `drawings-app` + `drawings-mysql` | BD inaccessible des de `edge` |
+| `captionit_backend` | sí | `captionit-db` + `captionit-postgrest` + `captionit-sse` | PostgreSQL de CaptionIt inaccessible des de `edge` |
+| `monitoring` | no | `uptime-kuma` + `homepage` | Sortida per a alertes i comprovacions HTTPS públiques |
+| `dns_egress` | no | Només `adguard` | AdGuard consulta resolvers upstream |
+| `socket_proxy` | sí | `homepage` + `docker-socket-proxy` | Socket Docker en només lectura, aïllat de `edge` |
 | `apache_backend` | sí | Plantilla Apache/PHP + BD opcional | Aïllament per projecte |
 | `tomcat_backend` | sí | Plantilla Tomcat + BD opcional | Aïllament per projecte |
 
 Regles d'or:
 
-- Cap servei de projecte no publica `ports:` a l'host. Només Caddy.
-- Cap base de dades no es connecta a `edge`.
+- Cap servei de projecte no publica `ports:` a l'host. Només Caddy (80/443) i
+  AdGuard (`53/tcp` i `53/udp` enllaçats a `${LAN_IP}`, mai el 3000).
+- Cap base de dades no es connecta a `edge` (MySQL de DRAWINGS, PostgreSQL de
+  CaptionIt).
 - Cada client/projecte nou té el seu propi fitxer Compose i la seva pròpia
   xarxa interna (`<client>_backend`), el seu propi volum/estat i límits de
   memòria/PID separats.
@@ -85,9 +99,12 @@ Regles d'or:
   abans de producció.
 
 > **Caveat UFW + Docker**: Docker afegeix regles DNAT/iptables pròpies que
-> poden ignorar UFW per als ports publicats amb `ports:`. La defensa principal
-> és no publicar cap port que no sigui Caddy; a `security/ufw/README.md` tens
-> un bloc `DOCKER-USER` opcional per reforçar-ho.
+> poden ignorar UFW per als ports publicats amb `ports:`. Per això els únics
+> ports publicats són Caddy (80/443) i AdGuard 53 a `${LAN_IP}`. A més,
+> `scripts/apply-docker-user.sh` crea la cadena `HOMELAB-DOCKER-USER` dins
+> `DOCKER-USER` (permet `RELATED,ESTABLISHED` i `LAN_CIDR` → 53 tcp/udp per
+> `LAN_IFACE`, i descarta la resta cap a 53) i `systemd/homelab-firewall.service`
+> la reaplica a cada arrencada després de Docker. Vegeu `security/ufw/README.md`.
 
 ## 3. Disc i RAM
 
@@ -134,12 +151,21 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | Barcodes | 512 MB | Java `-XX:MaxRAMPercentage=75.0` |
 | DRAWINGS app | 768 MB | Spring Boot + Thymeleaf |
 | DRAWINGS MySQL | 1 GB | ajusteu `innodb_buffer_pool_size` si cal |
+| SerraSport / Portfolio / FlappyBird | 256 MB / 128 MB / 128 MB | Apache estàtic |
+| CaptionIt web / PostgREST / SSE | 128 MB / 128 MB / 256 MB | build Vite, PostgREST i Node SSE |
+| CaptionIt PostgreSQL | 768 MB | `shared_buffers` baix, `max_connections` limitat |
+| AdGuard Home | 256 MB | DNS + panell |
+| Uptime Kuma | 256 MB | SQLite local |
+| Homepage | 256 MB | panell d'inici |
+| docker-socket-proxy | 64 MB | només lectura |
 | Apache/PHP client | 256 MB cadascun | |
-| Tomcat | 768 MB | WAR Java |
+| Tomcat | 768 MB | WAR Java (plantilla, no engegar amb la resta) |
 | SO + Docker + agents | ~0,7 GB | |
 
-Total amb tots els serveis actius ~4,8 GB; queden ~3 GB de marge per a builds,
-càrrega i cache de pàgines.
+Total de límits amb tots els serveis actius ~6,4–6,8 GB; el consum real en
+repòs és molt inferior (~2–3 GB). Queden ~1–1,5 GB de marge per a pics de
+build i càrrega; vegeu el pressupost detallat al `README.md` i
+`OPTIMITSACIO_PENDENT.md`.
 
 ## 4. NAS: Samba, NFS i FileBrowser
 
@@ -163,12 +189,74 @@ càrrega i cache de pàgines.
   `xcaddy` + `github.com/mholt/caddy-ratelimit`; no s'inclou per no dependre
   d'un build extra.
 
-## 5. Secrets i configuració
+## 5. Serveis nous: AdGuard, Uptime Kuma, Homepage, CaptionIt i FlappyBird
+
+- **AdGuard Home** (`homelab-adguard`, `compose/adguard.yml`, perfil
+  `monitoring`): mode bridge a `edge` + `dns_egress`; publica només
+  `53/tcp` i `53/udp` a `${LAN_IP}` (el 3000 no es publica mai). Estat a
+  `${STATE_DIR}/adguard/conf` (`AdGuardHome.yaml`) i `work` (700). Panell via
+  `adguard.example.com` amb allowlist `remote_ip private_ranges` (404 per a la
+  resta). UFW obre 53 només a `LAN_CIDR` i la cadena `DOCKER-USER`
+  (`scripts/apply-docker-user.sh`) impedeix que Docker se salti UFW. No s'ha de
+  configurar mai el port forwarding de 53 al router.
+- **Uptime Kuma** (`homelab-uptime-kuma`, `compose/monitoring.yml`): SQLite a
+  `${STATE_DIR}/uptime-kuma` (NVMe local, mai NFS), `read_only`, xarxes `edge` +
+  `monitoring`, `NODE_OPTIONS=--max-old-space-size=160`. Caddy el publica a
+  `uptime.example.com` amb `basic_auth`. `backup.sh` l'atura breument
+  (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma consistent.
+- **Homepage** (`homelab-homepage`, `compose/monitoring.yml`): `HOMEPAGE_ALLOWED_HOSTS`
+  obligatori (`${HOMEPAGE_DOMAIN},localhost,127.0.0.1`); YAML versionats a
+  `homepage/config/` (es copien a `${STATE_DIR}/homepage/config` al bootstrap) i
+  sense secrets: fan servir `{{HOMEPAGE_VAR_*}}` (dominis i credencials passades
+  per `.env`). Veu l'estat dels contenidors amb `docker-socket-proxy`
+  (`ghcr.io/tecnativa/docker-socket-proxy:3.4`, xarxa interna `socket_proxy`,
+  socket muntat només a ell en `:ro`, només `CONTAINERS/NETWORKS/INFO/VERSION/PING`).
+  Caddy el publica a `home.example.com` amb `basic_auth`.
+- **CaptionIt** (`compose/apps/captionit.yml`, perfil `apps`):
+  - `captionit-web`: build multi-etapa (`images/captionit/web.Dockerfile`, Node
+    22 → `php:8.3-apache-bookworm`) amb `VITE_API_URL=/api`,
+    `VITE_SSE_URL=/sse/events` i `VITE_BROADCAST_URL=/sse`; només a `edge`.
+  - `captionit-db`: `postgres:17.6-bookworm`, només a `captionit_backend`,
+    dades a `${STATE_DIR}/captionit/postgres` (exclòs de restic; el backup és
+    `pg_dumpall`), `shared_buffers` baix, healthcheck `pg_isready` per TCP.
+  - `captionit-postgrest`: `postgrest/postgrest:v16.8`, a `captionit_backend` +
+    `edge`, `PGRST_DB_ANON_ROLE=anon`, `PGRST_JWT_SECRET` i CORS restringit al
+    domini; sense shell (no té healthcheck propi).
+  - `captionit-sse`: build de `backend/sse-service`, a `captionit_backend` +
+    `edge`, healthcheck `/health`, keepalive cada 25 s.
+  - Caddy (`50-captionit.caddy`): un sol domini; `handle_path /api/*` →
+    `captionit-postgrest:3000`, `handle_path /sse/*` → `captionit-sse:3001`
+    amb `flush_interval -1` i eliminació de capçaleres CORS upstream; `handle`
+    → `captionit-web:80`. Límit de cos 256 KB. `basic_auth` a tot el lloc com a
+    protecció per defecte (el model d'autenticació del projecte no és apte per
+    exposició oberta: `/broadcast`, `/answers` i `/votes` sense auth i RLS
+    permissives).
+  - El timeout global de Caddy 2.10 només defineix `read_body`, `read_header`
+    i `idle`; no hi ha `write`/`write_idle` granular, de manera que els streams
+    SSE llargs no es tallen.
+- **FlappyBird** (`homelab-flappybird`, `compose/apps/flappybird.yml`, perfil
+  `sites`): Apache estàtic amb `images/apache/flappybird.conf` (`.wasm` →
+  `application/wasm`, `.pck` → `application/octet-stream`, `Cache-Control`
+  llarg) i muntatge `:ro` de `${APPS_DIR}/FlappyBird/web`, generat per
+  `scripts/extract-flappybird.sh` (extreu `Games/FlappyBird-Web.zip` i renombra
+  `Flappy Bird.html` → `index.html`). Caddy `45-flappybird.caddy` → `flappybird:80`.
+- **Apache endurit** (tots els serveis Apache): `images/apache/apache-hardening.conf`
+  es munta com a `zz-homelab.conf` per carregar-se després de `security.conf`
+  de Debian i carrega `mod_headers` condicionalment (`ServerTokens Prod`,
+  `ServerSignature Off`, `TraceEnable Off`, bloqueig de `.git`/fitxers
+  sensibles).
+
+## 6. Secrets i configuració
 
 - `.env` al servidor (`/opt/homelab/.env`, `chown root:docker`, `chmod 640`):
-  dominis, contrasenyes de MySQL, admin de FileBrowser, UID/GID, rutes. El grup
-  `docker` pot llegir-lo per executar `docker compose`; és equivalent a root,
-  per tant no hi ha d'haver usuaris no confiables en aquest grup.
+  dominis, contrasenyes de MySQL/PostgreSQL, JWT de CaptionIt, admin de
+  FileBrowser, usuaris i hashes `basic_auth` de Caddy (CaptionIt, Homepage,
+  Uptime Kuma), credencials `HOMEPAGE_VAR_*`, UID/GID i rutes. El grup `docker`
+  pot llegir-lo per executar `docker compose`; és equivalent a root, per tant no
+  hi ha d'haver usuaris no confiables en aquest grup. **Els hashes bcrypt han
+  d'anar entre cometes simples** (`'$2a$14$...'`): Compose interpola els `$` si
+  no es protegeixen i el hash arribaria trencat. `CAPTIONIT_DB_PASSWORD` només
+  amb caràcters URL-safe (p. ex. `openssl rand -hex 32`).
 - `/etc/homelab/restic-password` (o `RESTIC_PASSWORD_FILE`): contrasenya del
   repo restic, `chmod 600`. Guardeu una còpia fora de la Pi (gestor de
   contrasenyes) per poder recuperar si la Pi mor.

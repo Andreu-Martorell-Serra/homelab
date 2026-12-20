@@ -1,0 +1,16 @@
+# AdGuard Home — panell d'administració només des de la xarxa local.
+# Allowlist d'origen: només IPs privades (RFC1918/loopback/ULA/link-local).
+# El port 3000 d'AdGuard no es publica a l'host; el DNS 53 només s'escolta a
+# LAN_IP i es filtra amb UFW + regles DOCKER-USER (scripts/apply-docker-user.sh).
+# Si no vols exposar el panell ni per HTTPS, renombra aquest fitxer a .disabled.
+{$ADGUARD_DOMAIN} {
+	import security_headers
+	import log_common
+
+	header X-Robots-Tag "noindex, nofollow"
+
+	@not_lan not remote_ip private_ranges
+	respond @not_lan "Not Found" 404
+
+	reverse_proxy adguard:3000
+}

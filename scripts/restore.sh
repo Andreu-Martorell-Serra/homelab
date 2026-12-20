@@ -60,7 +60,7 @@ fi
 restic restore latest --target / "${INCLUDES[@]}"
 echo "Restauració de fitxers completada."
 
-# Restaura propietats dels directoris del NAS i estat de FileBrowser
+# Restaura propietats dels directoris del NAS i estat de les aplicacions
 if [[ -f "$HOMELAB_DIR/.env" ]]; then
     set -a
     # shellcheck disable=SC1090
@@ -69,8 +69,26 @@ if [[ -f "$HOMELAB_DIR/.env" ]]; then
     PUID="${PUID:-1000}"
     PGID="${PGID:-1000}"
     chown -R "$PUID:$PGID" "$STATE_DIR/filebrowser" 2>/dev/null || true
-    chown "$PUID:$PGID" "$NAS_DATA_DIR" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients" 2>/dev/null || true
     chmod 700 "$STATE_DIR/filebrowser" "$STATE_DIR/filebrowser/db" "$STATE_DIR/filebrowser/config" 2>/dev/null || true
+    # Uptime Kuma (SQLite) i Homepage (YAML) pertanyen a PUID:PGID
+    if [[ -d "$STATE_DIR/uptime-kuma" ]]; then
+        chown -R "$PUID:$PGID" "$STATE_DIR/uptime-kuma" 2>/dev/null || true
+        chmod 700 "$STATE_DIR/uptime-kuma" 2>/dev/null || true
+    fi
+    if [[ -d "$STATE_DIR/homepage" ]]; then
+        chown -R "$PUID:$PGID" "$STATE_DIR/homepage" 2>/dev/null || true
+        chmod 700 "$STATE_DIR/homepage" "$STATE_DIR/homepage/config" 2>/dev/null || true
+    fi
+    # AdGuard i CaptionIt PostgreSQL són root (700); els contenidors ajusten el necessari
+    if [[ -d "$STATE_DIR/adguard" ]]; then
+        chown -R root:root "$STATE_DIR/adguard" 2>/dev/null || true
+        chmod 700 "$STATE_DIR/adguard" "$STATE_DIR/adguard/conf" "$STATE_DIR/adguard/work" 2>/dev/null || true
+    fi
+    if [[ -d "$STATE_DIR/captionit" ]]; then
+        chown -R root:root "$STATE_DIR/captionit" 2>/dev/null || true
+        chmod 700 "$STATE_DIR/captionit" "$STATE_DIR/captionit/postgres" 2>/dev/null || true
+    fi
+    chown "$PUID:$PGID" "$NAS_DATA_DIR" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients" 2>/dev/null || true
     if [[ -f "$HOMELAB_DIR/.env" ]] && getent group docker >/dev/null 2>&1; then
         chown root:docker "$HOMELAB_DIR/.env" 2>/dev/null || true
         chmod 640 "$HOMELAB_DIR/.env" 2>/dev/null || true
@@ -79,18 +97,31 @@ fi
 
 cat <<'EOF'
 
-Pasos següents (recuperació completa):
-  1) Copia els timers/serveis:
+Passos següents (recuperació completa):
+  1) Copia els timers/serveis (inclou homelab-firewall.service):
        sudo cp /opt/homelab/systemd/homelab-*.service /opt/homelab/systemd/homelab-*.timer /etc/systemd/system/
        sudo systemctl daemon-reload
   2) Si la BD MySQL és nova, aixeca només el contenidor i importa el dump:
        cd /opt/homelab && docker compose up -d drawings-mysql
        cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
          docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
-  3) Aixeca la resta:
+  3) Si el PostgreSQL de CaptionIt és nou (volum buit), aixeca només la BD,
+     atura PostgREST/SSE i importa el dump (pg_dumpall --clean --if-exists):
+       cd /opt/homelab && docker compose up -d captionit-db
+       docker compose ps captionit-db            # espera 'healthy'
+       docker compose stop captionit-postgrest captionit-sse || true
+       cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-captionit-db.sql | \
+         docker compose exec -T captionit-db psql -U postgres -d postgres
+     És normal veure avisos benignes de DROP/CREATE del rol 'postgres'
+     (el propi usuari connectat no es pot esborrar): la resta es restaura.
+     Comprova que hi ha dades:
+       docker compose exec -T captionit-db psql -U postgres -d captionit -c '\dt'
+  4) Aixeca la resta (inclòs CaptionIt; els scripts initdb NO es tornen a
+     executar perquè el volum ja no és buit):
        cd /opt/homelab && docker compose up -d --build
-  4) Torna a activar els timers:
-       sudo systemctl enable --now homelab-backup.timer homelab-ddns.timer
-  5) Comprova:
+  5) Torna a activar timers i firewall DOCKER-USER:
+       sudo systemctl enable --now homelab-backup.timer homelab-ddns.timer homelab-firewall.service
+       sudo bash /opt/homelab/scripts/apply-ufw.sh
+  6) Comprova:
        sudo bash /opt/homelab/scripts/healthcheck.sh
 EOF

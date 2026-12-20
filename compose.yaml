@@ -11,6 +11,10 @@ include:
   - compose/apps/drawings.yml
   - compose/apps/serrasport.yml
   - compose/apps/portfolio.yml
+  - compose/apps/flappybird.yml
+  - compose/apps/captionit.yml
+  - compose/adguard.yml
+  - compose/monitoring.yml
   - compose/templates/apache-php.yml
   - compose/templates/tomcat.yml
 
@@ -35,4 +39,20 @@ networks:
 
   tomcat_backend:
     name: homelab_tomcat_backend
+    internal: true
+
+  captionit_backend:
+    name: homelab_captionit_backend
+    internal: true
+
+  # Xarxes amb sortida per a serveis de monitoratge/DNS.
+  monitoring:
+    name: homelab_monitoring
+
+  dns_egress:
+    name: homelab_dns_egress
+
+  # Proxy del socket Docker: només Homepage i docker-socket-proxy.
+  socket_proxy:
+    name: homelab_socket_proxy
     internal: true

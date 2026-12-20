@@ -27,6 +27,8 @@ NAS_DATA_DIR="${NAS_DATA_DIR:-/srv/nas}"
 DUMPS_ROOT="/var/backups/homelab/dumps"
 FILEBROWSER_CONTAINER="${FILEBROWSER_CONTAINER:-homelab-filebrowser}"
 STOP_FILEBROWSER_FOR_BACKUP="${STOP_FILEBROWSER_FOR_BACKUP:-1}"
+UPTIME_KUMA_CONTAINER="${UPTIME_KUMA_CONTAINER:-homelab-uptime-kuma}"
+STOP_UPTIME_KUMA_FOR_BACKUP="${STOP_UPTIME_KUMA_FOR_BACKUP:-1}"
 RETENTION_DAILY="${RETENTION_DAILY:-7}"
 RETENTION_WEEKLY="${RETENTION_WEEKLY:-4}"
 RETENTION_MONTHLY="${RETENTION_MONTHLY:-3}"
@@ -54,9 +56,15 @@ install -d -m 700 "$DUMPS_ROOT" "$DUMPS"
 chmod 700 "$DUMPS_ROOT" "$DUMPS"
 
 RESTART_FILEBROWSER=0
+RESTART_UPTIME_KUMA=0
 cleanup() {
     if [[ "$RESTART_FILEBROWSER" == "1" ]]; then
         docker start "$FILEBROWSER_CONTAINER" >/dev/null 2>&1 || log "AVÍS: no s'ha pogut rearrencar $FILEBROWSER_CONTAINER"
+        RESTART_FILEBROWSER=0
+    fi
+    if [[ "$RESTART_UPTIME_KUMA" == "1" ]]; then
+        docker start "$UPTIME_KUMA_CONTAINER" >/dev/null 2>&1 || log "AVÍS: no s'ha pogut rearrencar $UPTIME_KUMA_CONTAINER"
+        RESTART_UPTIME_KUMA=0
     fi
 }
 trap cleanup EXIT
@@ -84,7 +92,9 @@ done
 
 for c in ${POSTGRES_CONTAINERS:-}; do
     if container_running "$c"; then
-        if docker exec "$c" sh -c 'exec pg_dumpall -U "${POSTGRES_USER:-postgres}"' > "${DUMPS}/postgres-${c}.sql"; then
+        # --clean --if-exists permet restaurar sobre un volum nou amb el mateix
+        # esquema/rols (vegeu docs/backup-restore.md i scripts/restore.sh).
+        if docker exec "$c" sh -c 'exec pg_dumpall --clean --if-exists -U "${POSTGRES_USER:-postgres}"' > "${DUMPS}/postgres-${c}.sql"; then
             chmod 600 "${DUMPS}/postgres-${c}.sql"
             log "Dump PostgreSQL OK: $c"
         else
@@ -96,11 +106,18 @@ for c in ${POSTGRES_CONTAINERS:-}; do
     fi
 done
 
-# --- 2) Atura FileBrowser breument per copiar la BD de forma consistent ---
+# --- 2) Atura FileBrowser i Uptime Kuma breument per copiar les BD de forma consistent ---
 if [[ "$STOP_FILEBROWSER_FOR_BACKUP" == "1" ]] && container_running "$FILEBROWSER_CONTAINER"; then
     if docker stop -t 15 "$FILEBROWSER_CONTAINER" >/dev/null; then
         RESTART_FILEBROWSER=1
         log "FileBrowser aturat temporalment per al backup"
+    fi
+fi
+
+if [[ "$STOP_UPTIME_KUMA_FOR_BACKUP" == "1" ]] && container_running "$UPTIME_KUMA_CONTAINER"; then
+    if docker stop -t 20 "$UPTIME_KUMA_CONTAINER" >/dev/null; then
+        RESTART_UPTIME_KUMA=1
+        log "Uptime Kuma aturat temporalment per al backup (SQLite consistent)"
     fi
 fi
 
@@ -133,17 +150,23 @@ EXCLUDE_ARGS=()
 if [[ -f "$EXCLUDES" ]]; then
     EXCLUDE_ARGS+=(--exclude-file "$EXCLUDES")
 fi
+# Estat cru de MySQL/PostgreSQL: la còpia consistent és el dump SQL
 EXCLUDE_ARGS+=(--exclude "${STATE_DIR}/drawings/mysql")
+EXCLUDE_ARGS+=(--exclude "${STATE_DIR}/captionit/postgres")
 # La contrasenya del repo no es copia dins del mateix repo (ha de viure fora)
 EXCLUDE_ARGS+=(--exclude "$RESTIC_PASSWORD_FILE")
 
 restic backup --tag homelab "${EXCLUDE_ARGS[@]}" "${PATHS[@]}"
 log "Backup restic completat"
 
-# Rearrenca FileBrowser tan aviat com acabi la còpia
+# Rearrenca els contenidors tan aviat com acabi la còpia
 if [[ "$RESTART_FILEBROWSER" == "1" ]]; then
     docker start "$FILEBROWSER_CONTAINER" >/dev/null 2>&1 || log "AVÍS: no s'ha pogut rearrencar $FILEBROWSER_CONTAINER"
     RESTART_FILEBROWSER=0
+fi
+if [[ "$RESTART_UPTIME_KUMA" == "1" ]]; then
+    docker start "$UPTIME_KUMA_CONTAINER" >/dev/null 2>&1 || log "AVÍS: no s'ha pogut rearrencar $UPTIME_KUMA_CONTAINER"
+    RESTART_UPTIME_KUMA=0
 fi
 
 # --- 5) Retenció setmanal (forget + prune) ---

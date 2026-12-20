@@ -1,0 +1,6 @@
+# Integració Docker de Homepage a través del proxy de només lectura.
+# Homepage i docker-socket-proxy comparteixen la xarxa interna 'socket_proxy';
+# el socket /var/run/docker.sock només es munta (ro) al proxy.
+homelab:
+  host: docker-socket-proxy
+  port: 2375

@@ -1,0 +1,80 @@
+# Serveis a Homepage. Les URLs públiques surten de {{HOMEPAGE_VAR_*_DOMAIN}}
+# (definides a .env) i els widgets interns parlen directament amb els
+# contenidors per la xarxa 'edge'/'socket_proxy'.
+# server/container enllacen amb la integració Docker de docker.yaml.
+
+- Aplicacions:
+    - Barcodes:
+        href: "https://{{HOMEPAGE_VAR_BARCODES_DOMAIN}}"
+        description: Generació i lectura de codis de barres
+        server: homelab
+        container: homelab-barcodes
+    - DRAWINGS:
+        href: "https://{{HOMEPAGE_VAR_DRAWINGS_DOMAIN}}"
+        description: Aplicació de dibuix tècnic
+        server: homelab
+        container: homelab-drawings-app
+    - SerraSport:
+        href: "https://{{HOMEPAGE_VAR_SERRASPORT_DOMAIN}}"
+        description: Web de SerraSport
+        server: homelab
+        container: homelab-serrasport
+    - Portfolio:
+        href: "https://{{HOMEPAGE_VAR_PORTFOLIO_DOMAIN}}"
+        description: Portfolio personal (perfil sites)
+        server: homelab
+        container: homelab-portfolio
+    - FlappyBird:
+        href: "https://{{HOMEPAGE_VAR_FLAPPYBIRD_DOMAIN}}"
+        description: Joc FlappyBird (Godot Web)
+        server: homelab
+        container: homelab-flappybird
+    - CaptionIt:
+        href: "https://{{HOMEPAGE_VAR_CAPTIONIT_DOMAIN}}"
+        description: Joc de CaptionIt (basic auth)
+        server: homelab
+        container: homelab-captionit-web
+
+- Fitxers i xarxa:
+    - FileBrowser:
+        href: "https://{{HOMEPAGE_VAR_FILES_DOMAIN}}"
+        description: Accés web al NAS
+        server: homelab
+        container: homelab-filebrowser
+        widget:
+          type: filebrowser
+          url: http://filebrowser:8080
+          username: "{{HOMEPAGE_VAR_FILEBROWSER_USER}}"
+          password: "{{HOMEPAGE_VAR_FILEBROWSER_PASSWORD}}"
+    - AdGuard Home:
+        href: "https://{{HOMEPAGE_VAR_ADGUARD_DOMAIN}}"
+        description: DNS i bloqueig de publicitat (només LAN)
+        server: homelab
+        container: homelab-adguard
+        widget:
+          type: adguard
+          url: http://adguard:3000
+          username: "{{HOMEPAGE_VAR_ADGUARD_USER}}"
+          password: "{{HOMEPAGE_VAR_ADGUARD_PASSWORD}}"
+    - NAS (Samba):
+        href: "smb://{{HOMEPAGE_VAR_LAN_IP}}/general"
+        description: Carpeta compartida SMB (només LAN)
+    - NAS (NFS):
+        href: "nfs://{{HOMEPAGE_VAR_LAN_IP}}/srv/nas"
+        description: Export NFSv4 (només LAN)
+
+- Monitoratge:
+    - Uptime Kuma:
+        href: "https://{{HOMEPAGE_VAR_UPTIME_KUMA_DOMAIN}}"
+        description: Estat dels serveis i alertes
+        server: homelab
+        container: homelab-uptime-kuma
+        widget:
+          type: uptimekuma
+          url: http://uptime-kuma:3001
+          slug: "{{HOMEPAGE_VAR_UPTIME_KUMA_SLUG}}"
+    - Homepage:
+        href: "https://{{HOMEPAGE_VAR_HOMEPAGE_DOMAIN}}"
+        description: Aquest panell
+        server: homelab
+        container: homelab-homepage

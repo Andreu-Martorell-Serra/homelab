@@ -1,0 +1,197 @@
+services:
+  # CaptionIt en producció: PostgreSQL + PostgREST + SSE + web estàtica.
+  # Requereix el repo clonat a ${APPS_DIR}/CaptionIt (backend/initdb,
+  # backend/sse-service i frontend). No es despleguen pgadmin ni swagger.
+  captionit-db:
+    # Imatge oficial de PostgreSQL (arm64 verificat); els scripts initdb del
+    # projecte funcionen amb aquesta imatge (proven amb volum buit).
+    image: postgres:17.6-bookworm
+    container_name: homelab-captionit-db
+    profiles: ["apps"]
+    restart: unless-stopped
+    # Només a la xarxa interna del projecte; cap port publicat.
+    networks:
+      - captionit_backend
+    environment:
+      POSTGRES_DB: captionit
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CAPTIONIT_DB_PASSWORD:?Set CAPTIONIT_DB_PASSWORD in .env}
+      # Els scripts initdb llegeixen JWT_SECRET i JWT_EXPIRY de l'entorn.
+      JWT_SECRET: ${CAPTIONIT_JWT_SECRET:?Set CAPTIONIT_JWT_SECRET in .env}
+      JWT_EXPIRY: "86400"
+      TZ: ${TZ:-Europe/Madrid}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - max_connections=40
+      - -c
+      - jit=off
+      - -c
+      - max_parallel_workers_per_gather=1
+    volumes:
+      - ${STATE_DIR}/captionit/postgres:/var/lib/postgresql/data
+      # Els scripts initdb només s'executen amb el volum buit. No crear la ruta
+      # automàticament: si falta el clone del repo, ha de fallar clarament.
+      - type: bind
+        source: ${APPS_DIR}/CaptionIt/backend/initdb
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      # -h 127.0.0.1: el servidor temporal d'initdb només escolta al socket
+      # Unix; així no es marca healthy fins que el servidor final escolta TCP.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d captionit"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  captionit-postgrest:
+    image: postgrest/postgrest:v16.8
+    container_name: homelab-captionit-postgrest
+    profiles: ["apps"]
+    restart: unless-stopped
+    depends_on:
+      captionit-db:
+        condition: service_healthy
+    # 'edge' només perquè Caddy li faci de proxy (/api/*); 'captionit_backend'
+    # per parlar amb PostgreSQL. Sense ports publicats.
+    networks:
+      - captionit_backend
+      - edge
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${CAPTIONIT_DB_PASSWORD:?Set CAPTIONIT_DB_PASSWORD in .env}@captionit-db:5432/captionit
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_POOL: "5"
+      PGRST_JWT_SECRET: ${CAPTIONIT_JWT_SECRET:?Set CAPTIONIT_JWT_SECRET in .env}
+      PGRST_SERVER_HOST: 0.0.0.0
+      PGRST_SERVER_PORT: "3000"
+      # Mateix origen a través de Caddy; res de CORS obert. Caddy elimina les
+      # capçaleres CORS que puguin venir de l'upstream.
+      PGRST_SERVER_CORS_ALLOWED_ORIGINS: https://${CAPTIONIT_DOMAIN:?Set CAPTIONIT_DOMAIN in .env}
+      PGRST_LOG_LEVEL: error
+      TZ: ${TZ:-Europe/Madrid}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    # La imatge de PostgREST no porta shell ni eines HTTP: no es pot fer un
+    # healthcheck dins del contenidor. Es comprova des de Caddy/Uptime Kuma.
+
+  captionit-sse:
+    # Servei SSE del repo font (backend/sse-service). El codi original envia
+    # capçaleres CORS wildcard i té endpoints d'escriptura sense autenticació:
+    # Caddy elimina les capçaleres CORS i tota la web queda protegida amb
+    # basic auth (vegeu proxy/sites/50-captionit.caddy i docs/backup-restore.md).
+    build:
+      context: ${APPS_DIR}/CaptionIt/backend/sse-service
+      dockerfile: Dockerfile
+    image: homelab/captionit-sse:local
+    container_name: homelab-captionit-sse
+    profiles: ["apps"]
+    restart: unless-stopped
+    depends_on:
+      captionit-db:
+        condition: service_healthy
+    networks:
+      - captionit_backend
+      - edge
+    environment:
+      PORT: "3001"
+      PGHOST: captionit-db
+      PGPORT: "5432"
+      PGDATABASE: captionit
+      PGUSER: game_writer
+      PGPASSWORD: ${CAPTIONIT_DB_PASSWORD:?Set CAPTIONIT_DB_PASSWORD in .env}
+      PG_CHANNEL: messages_changes
+      NODE_OPTIONS: "--max-old-space-size=160"
+      TZ: ${TZ:-Europe/Madrid}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  captionit-web:
+    # Build de producció del frontend (multi-pàgina Vite) amb URLs de mateix
+    # origen; servit per Apache estàtic endurit, només a 'edge'.
+    build:
+      context: ${APPS_DIR}/CaptionIt/frontend
+      dockerfile: ${HOMELAB_DIR}/images/captionit/web.Dockerfile
+      args:
+        VITE_API_URL: /api
+        VITE_SSE_URL: /sse/events
+        VITE_BROADCAST_URL: /sse
+    image: homelab/captionit-web:local
+    container_name: homelab-captionit-web
+    profiles: ["apps"]
+    restart: unless-stopped
+    networks:
+      - edge
+    volumes:
+      - ${HOMELAB_DIR}/images/apache/apache-hardening.conf:/etc/apache2/conf-enabled/zz-homelab.conf:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/apache2
+      - /var/lock/apache2
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

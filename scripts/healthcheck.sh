@@ -28,6 +28,7 @@ fi
 STATE_DIR="${STATE_DIR:-/srv/homelab}"
 NAS_DATA_DIR="${NAS_DATA_DIR:-/srv/nas}"
 BACKUP_MOUNT="${BACKUP_MOUNT:-/mnt/backup-sd}"
+LAN_IP="${LAN_IP:-}"
 
 compose() {
     docker compose --project-directory "$HOMELAB_DIR" -f "$HOMELAB_DIR/compose.yaml" "$@"
@@ -53,10 +54,21 @@ for c in homelab-caddy homelab-filebrowser homelab-samba; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
-for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app homelab-serrasport homelab-portfolio homelab-nfs homelab-apache-php homelab-tomcat; do
+for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app homelab-serrasport \
+         homelab-portfolio homelab-flappybird \
+         homelab-captionit-db homelab-captionit-postgrest homelab-captionit-sse homelab-captionit-web \
+         homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
+         homelab-nfs homelab-apache-php homelab-tomcat; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
     case "$st" in
-        running) ok "Contenidor $c running" ;;
+        running)
+            health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c" 2>/dev/null || true)"
+            if [[ "$health" == "unhealthy" ]]; then
+                fail "Contenidor $c running però unhealthy"
+            else
+                ok "Contenidor $c running${health:+ ($health)}"
+            fi
+            ;;
         missing) warn "Contenidor $c no desplegat (perfil inactiu?)" ;;
         *) fail "Contenidor $c: $st" ;;
     esac
@@ -88,8 +100,22 @@ fi
 # UFW
 if ufw status 2>/dev/null | grep -q "Status: active"; then
     ok "UFW actiu"
+    if ufw status 2>/dev/null | grep -qE '53/(tcp|udp).*ALLOW'; then
+        ok "UFW permet 53/tcp i 53/udp (només LAN)"
+    else
+        warn "No s'han trobat regles UFW de 53 LAN (executa scripts/apply-ufw.sh)"
+    fi
 else
     fail "UFW no actiu o no accessible (sudo)"
+fi
+
+# DOCKER-USER (AdGuard 53 només LAN)
+if command -v iptables >/dev/null 2>&1; then
+    if iptables -C DOCKER-USER -j HOMELAB-DOCKER-USER 2>/dev/null; then
+        ok "Regles DOCKER-USER actives (53 només LAN)"
+    else
+        warn "Regles DOCKER-USER no actives (executa scripts/apply-docker-user.sh)"
+    fi
 fi
 
 # Fail2ban
@@ -104,6 +130,36 @@ if fail2ban-client status >/dev/null 2>&1; then
     done
 else
     fail "Fail2ban no accessible (sudo)"
+fi
+
+# AdGuard DNS (dins del contenidor, si està desplegat)
+if [[ "$(docker inspect -f '{{.State.Running}}' homelab-adguard 2>/dev/null || echo false)" == "true" ]]; then
+    if docker exec homelab-adguard nslookup example.com 127.0.0.1 >/dev/null 2>&1; then
+        ok "AdGuard resol DNS a 127.0.0.1:53"
+    else
+        fail "AdGuard no resol DNS (revisa la configuració inicial/upstreams)"
+    fi
+    if [[ -n "$LAN_IP" ]] && (ss -lntu 2>/dev/null | grep -q "${LAN_IP}:53 " || ss -lntu 2>/dev/null | grep -q ":53 "); then
+        ok "Port 53 escoltant (${LAN_IP:-totes}:53)"
+    else
+        warn "No s'ha pogut comprovar l'escolta del port 53 a ${LAN_IP:-?}"
+    fi
+fi
+
+# Uptime Kuma / Homepage (comprovació HTTP interna)
+if [[ "$(docker inspect -f '{{.State.Running}}' homelab-uptime-kuma 2>/dev/null || echo false)" == "true" ]]; then
+    if docker exec homelab-uptime-kuma curl -fsS -o /dev/null http://127.0.0.1:3001/ 2>/dev/null; then
+        ok "Uptime Kuma respon a 127.0.0.1:3001"
+    else
+        fail "Uptime Kuma no respon"
+    fi
+fi
+if [[ "$(docker inspect -f '{{.State.Running}}' homelab-homepage 2>/dev/null || echo false)" == "true" ]]; then
+    if docker exec homelab-homepage wget -q -O /dev/null http://127.0.0.1:3000/ 2>/dev/null; then
+        ok "Homepage respon a 127.0.0.1:3000"
+    else
+        fail "Homepage no respon"
+    fi
 fi
 
 # Caddy config i TLS
@@ -143,6 +199,21 @@ done
 if [[ -f "${HOMELAB_DIR}/proxy/sites/35-portfolio.caddy" ]]; then
     check_cert "${PORTFOLIO_DOMAIN:-}"
 fi
+if [[ -f "${HOMELAB_DIR}/proxy/sites/45-flappybird.caddy" ]]; then
+    check_cert "${FLAPPYBIRD_DOMAIN:-}"
+fi
+if [[ -f "${HOMELAB_DIR}/proxy/sites/50-captionit.caddy" ]]; then
+    check_cert "${CAPTIONIT_DOMAIN:-}"
+fi
+if [[ -f "${HOMELAB_DIR}/proxy/sites/55-adguard.caddy" ]]; then
+    check_cert "${ADGUARD_DOMAIN:-}"
+fi
+if [[ -f "${HOMELAB_DIR}/proxy/sites/65-uptime-kuma.caddy" ]]; then
+    check_cert "${UPTIME_KUMA_DOMAIN:-}"
+fi
+if [[ -f "${HOMELAB_DIR}/proxy/sites/70-homepage.caddy" ]]; then
+    check_cert "${HOMEPAGE_DOMAIN:-}"
+fi
 
 # Backup restic
 if mountpoint -q "$BACKUP_MOUNT" && command -v restic >/dev/null 2>&1 && [[ -f "${RESTIC_PASSWORD_FILE:-/etc/homelab/restic-password}" ]]; then
@@ -167,6 +238,11 @@ if systemctl is-enabled homelab-ddns.timer >/dev/null 2>&1; then
     ok "Timer homelab-ddns actiu"
 else
     warn "Timer homelab-ddns no habilitat"
+fi
+if systemctl is-enabled homelab-firewall.service >/dev/null 2>&1; then
+    ok "Servei homelab-firewall actiu"
+else
+    warn "Servei homelab-firewall no habilitat"
 fi
 
 echo "=== Resum: $PASS OK, $WARN WARN, $FAIL FAIL ==="
