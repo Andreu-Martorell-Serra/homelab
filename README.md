@@ -11,11 +11,9 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > **Estat:** tots els serveis del pla ja estan implementats al repositori
 > (Barcodes, DRAWINGS, SerraSport, Portfolio, FlappyBird, CaptionIt, AdGuard
 > Home, Uptime Kuma, Homepage i NAS). El que falta és posar dominis/DNS,
-> secrets reals i activar perfils al servidor: vegeu [`PENDENTS.md`](PENDENTS.md).
-> Les optimitzacions proposades (encara no aplicades) són a
-> [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md). El que es pot deixar
-> preparat abans de tenir la Raspberry Pi és a
-> [`ABANS_DE_LA_RASPBERRY.md`](ABANS_DE_LA_RASPBERRY.md).
+> secrets reals, comptes, maquinari i activar perfils al servidor: tot el que
+> queda pendent (tasques prèvies, proves a la Pi i optimitzacions) és a
+> [`PENDENTS.md`](PENDENTS.md).
 
 ## 0. Assumpcions i valors a inserir
 
@@ -178,8 +176,7 @@ d'`apps`/`nfs`/`monitoring`).
 - Els **pics de build** (npm/Maven/Docker build) són puntuals i només passen en
   desplegar o actualitzar; no es recompila en reiniciar. Fer els builds d'un a un.
 - Les optimitzacions pendents (poden baixar el consum real a ~3,5–4,5 GB en
-  l'escenari de 10 usuaris) són a
-  [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md).
+  l'escenari de 10 usuaris) són a [`PENDENTS.md`](PENDENTS.md) (§7).
 - Recomanat: zram/swap al NVMe (mai a la microSD) com a coixí davant pics.
 
 ## 2. Projectes en aquest directori (inventari)
@@ -246,9 +243,7 @@ homelab/
 ├── scripts/                      # Bootstrap, secrets, alta domini, backup, restore, check
 ├── backups/restic-excludes.txt
 ├── docs/                         # Arquitectura, instal·lació, backups, checklist
-├── PENDENTS.md                   # Requisits i decisions per activar tots els serveis
-├── OPTIMITSACIO_PENDENT.md       # Optimitzacions proposades (encara no aplicades)
-├── ABANS_DE_LA_RASPBERRY.md      # Tasques possibles abans de tenir la Raspberry Pi
+├── PENDENTS.md                   # Fitxer únic: tasques prèvies, pendents al servidor i optimitzacions
 └── .env.example
 ```
 
@@ -280,9 +275,7 @@ timers de DDNS i backups (`systemd/`).
 
 ## 5. Documentació
 
-- [`PENDENTS.md`](PENDENTS.md) — estat i requisits per tenir tots els serveis actius.
-- [`OPTIMITSACIO_PENDENT.md`](OPTIMITSACIO_PENDENT.md) — optimitzacions pendents de RAM, CPU i I/O.
-- [`ABANS_DE_LA_RASPBERRY.md`](ABANS_DE_LA_RASPBERRY.md) — què es pot deixar preparat abans de tenir la Raspberry Pi.
+- [`PENDENTS.md`](PENDENTS.md) — fitxer únic amb tot el que queda pendent: tasques prèvies, activació al servidor, proves a la Pi i optimitzacions.
 - [`docs/architecture.md`](docs/architecture.md) — flux multidomini, DDNS, xarxes, disc i RAM, CGNAT.
 - [`docs/install.md`](docs/install.md) — pla per fases (NVMe, seguretat, Docker, proxy+TLS, Apache/Tomcat, NAS).
 - [`docs/backup-restore.md`](docs/backup-restore.md) — restic a microSD, retenció i recuperació.

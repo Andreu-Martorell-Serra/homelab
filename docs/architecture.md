@@ -164,8 +164,7 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 
 Total de límits amb tots els serveis actius ~6,4–6,8 GB; el consum real en
 repòs és molt inferior (~2–3 GB). Queden ~1–1,5 GB de marge per a pics de
-build i càrrega; vegeu el pressupost detallat al `README.md` i
-`OPTIMITSACIO_PENDENT.md`.
+build i càrrega; vegeu el pressupost detallat al `README.md` i `PENDENTS.md`.
 
 ## 4. NAS: Samba, NFS i FileBrowser
 
