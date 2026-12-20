@@ -2,5 +2,6 @@
 {$BARCODES_DOMAIN} {
 	import security_headers
 	import log_common
+	encode zstd gzip
 	reverse_proxy barcodes:8080
 }

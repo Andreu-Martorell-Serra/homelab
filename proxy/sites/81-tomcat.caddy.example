@@ -2,5 +2,6 @@
 {$TOMCAT_TEMPLATE_DOMAIN:tomcat.example.com} {
 	import security_headers
 	import log_common
+	encode zstd gzip
 	reverse_proxy tomcat:8080
 }

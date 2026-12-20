@@ -5,6 +5,11 @@ services:
     image: homelab/samba:local
     container_name: homelab-samba
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Samba necessita el stack de xarxa de l'host; UFW limita a LAN_CIDR.
     network_mode: host
     environment:

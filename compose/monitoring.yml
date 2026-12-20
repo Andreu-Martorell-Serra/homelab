@@ -7,6 +7,11 @@ services:
     container_name: homelab-docker-socket-proxy
     profiles: ["monitoring"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - socket_proxy
     environment:
@@ -68,6 +73,11 @@ services:
     container_name: homelab-uptime-kuma
     profiles: ["monitoring"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     user: "${PUID:-1000}:${PGID:-1000}"
     # 'edge' per publicar-lo via Caddy i monitoritzar serveis interns;
     # 'monitoring' amb sortida per comprovacions HTTPS públiques i alertes.
@@ -103,6 +113,11 @@ services:
     container_name: homelab-homepage
     profiles: ["monitoring"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     user: "${PUID:-1000}:${PGID:-1000}"
     depends_on:
       docker-socket-proxy:
@@ -127,8 +142,6 @@ services:
       HOMEPAGE_VAR_BARCODES_DOMAIN: ${BARCODES_DOMAIN:?Set BARCODES_DOMAIN in .env}
       HOMEPAGE_VAR_DRAWINGS_DOMAIN: ${DRAWINGS_DOMAIN:?Set DRAWINGS_DOMAIN in .env}
       HOMEPAGE_VAR_SERRASPORT_DOMAIN: ${SERRASPORT_DOMAIN:?Set SERRASPORT_DOMAIN in .env}
-      HOMEPAGE_VAR_PORTFOLIO_DOMAIN: ${PORTFOLIO_DOMAIN:?Set PORTFOLIO_DOMAIN in .env}
-      HOMEPAGE_VAR_FLAPPYBIRD_DOMAIN: ${FLAPPYBIRD_DOMAIN:?Set FLAPPYBIRD_DOMAIN in .env}
       HOMEPAGE_VAR_CAPTIONIT_DOMAIN: ${CAPTIONIT_DOMAIN:?Set CAPTIONIT_DOMAIN in .env}
       HOMEPAGE_VAR_FILES_DOMAIN: ${FILES_DOMAIN:?Set FILES_DOMAIN in .env}
       HOMEPAGE_VAR_HOMEPAGE_DOMAIN: ${HOMEPAGE_DOMAIN:?Set HOMEPAGE_DOMAIN in .env}

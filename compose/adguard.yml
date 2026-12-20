@@ -9,6 +9,11 @@ services:
     container_name: homelab-adguard
     profiles: ["monitoring"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "${LAN_IP:?Set LAN_IP in .env}:53:53/tcp"
       - "${LAN_IP:?Set LAN_IP in .env}:53:53/udp"

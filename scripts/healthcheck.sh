@@ -55,7 +55,6 @@ for c in homelab-caddy homelab-filebrowser homelab-samba; do
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
 for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app homelab-serrasport \
-         homelab-portfolio homelab-flappybird \
          homelab-captionit-db homelab-captionit-postgrest homelab-captionit-sse homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
          homelab-nfs homelab-apache-php homelab-tomcat; do
@@ -196,12 +195,6 @@ check_cert() {
 for d in "${BARCODES_DOMAIN:-}" "${DRAWINGS_DOMAIN:-}" "${SERRASPORT_DOMAIN:-}" "${FILES_DOMAIN:-}"; do
     check_cert "$d"
 done
-if [[ -f "${HOMELAB_DIR}/proxy/sites/35-portfolio.caddy" ]]; then
-    check_cert "${PORTFOLIO_DOMAIN:-}"
-fi
-if [[ -f "${HOMELAB_DIR}/proxy/sites/45-flappybird.caddy" ]]; then
-    check_cert "${FLAPPYBIRD_DOMAIN:-}"
-fi
 if [[ -f "${HOMELAB_DIR}/proxy/sites/50-captionit.caddy" ]]; then
     check_cert "${CAPTIONIT_DOMAIN:-}"
 fi

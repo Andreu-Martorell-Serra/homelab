@@ -9,6 +9,8 @@ client.example.com, www.client.example.com {
 	import security_headers
 	import log_common
 
+	encode zstd gzip
+
 	reverse_proxy apache-client:80
 	# Per a un backend Java/Tomcat: reverse_proxy tomcat-client:8080
 	# Per a una API: reverse_proxy api-client:3000

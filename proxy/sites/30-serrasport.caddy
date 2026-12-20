@@ -2,5 +2,15 @@
 {$SERRASPORT_DOMAIN} {
 	import security_headers
 	import log_common
+
+	encode zstd gzip
+
+	# Assets amb hash de Vite: cache immutable d'un any
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	# HTML: sempre revalidar
+	@html path / /index.html /legal.html /legal
+	header @html Cache-Control "no-cache"
+
 	reverse_proxy serrasport:80
 }

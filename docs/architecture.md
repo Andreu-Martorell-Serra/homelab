@@ -9,8 +9,6 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy (container)
                                               ├─ barcodes.example.com   → barcodes:8080
                                               ├─ drawings.example.com   → drawings-app:8080
                                               ├─ serrasport.example.com → serrasport:80
-                                              ├─ portfolio.example.com  → portfolio:80
-                                              ├─ flappy.example.com     → flappybird:80
                                               ├─ captionit.example.com  → web / postgrest:3000 / sse:3001
                                               ├─ files.example.com      → filebrowser:8080
                                               ├─ home.example.com       → homepage:3000 (basic_auth)
@@ -38,8 +36,8 @@ Client (DNS, només LAN)     ──► AdGuard :53 (LAN_IP) ──► upstream D
 
 Per a comoditat, els noms dels serveis propis són variables a `.env`
 (`BARCODES_DOMAIN`, `DRAWINGS_DOMAIN`, `FILES_DOMAIN`, `SERRASPORT_DOMAIN`,
-`PORTFOLIO_DOMAIN`, `FLAPPYBIRD_DOMAIN`, `CAPTIONIT_DOMAIN`,
-`HOMEPAGE_DOMAIN`, `UPTIME_KUMA_DOMAIN`, `ADGUARD_DOMAIN`) i el `Caddyfile`
+`CAPTIONIT_DOMAIN`, `HOMEPAGE_DOMAIN`, `UPTIME_KUMA_DOMAIN`, `ADGUARD_DOMAIN`)
+i el `Caddyfile`
 els interpola amb `{$VAR}`. Els dominis de clients es poden escriure
 directament al seu fitxer `.caddy`.
 
@@ -126,7 +124,10 @@ Layout LVM recomanat (destructiu; vegeu `scripts/00-partition-nvme.sh`):
 - `lv_nas` és muntat amb `noatime`; els usuaris SMB/NFS i FileBrowser comparteixen
   UID/GID `1000` (`PUID`/`PGID`) per evitar problemes de propietat.
 - `lv_docker` separat evita que imatges/builds omplin el sistema o el NAS.
-- Swap opcional: fitxer/zram a NVMe; `vm.swappiness=10`. No swap a la microSD.
+- Swap/zram implementat a `scripts/apply-host-tuning.sh`: zram 25 % de la RAM
+  (~2 GB amb 8 GB, `lz4`, prioritat 100) + swapfile de 4 GB al NVMe
+  (`/swapfile`, prioritat 10); `vm.swappiness=10` i `vm.vfs_cache_pressure=50`.
+  Mai swap a la microSD.
 
 ### MicroSD 64 GB
 
@@ -148,10 +149,10 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | FileBrowser | 256 MB | puja un poc amb transferències grans |
 | Samba | 256 MB | |
 | NFS | 256 MB | contenidor privilegiat; vegeu nota |
-| Barcodes | 512 MB | Java `-XX:MaxRAMPercentage=75.0` |
-| DRAWINGS app | 768 MB | Spring Boot + Thymeleaf |
-| DRAWINGS MySQL | 1 GB | ajusteu `innodb_buffer_pool_size` si cal |
-| SerraSport / Portfolio / FlappyBird | 256 MB / 128 MB / 128 MB | Apache estàtic |
+| Barcodes | 512 MB | Java amb `-XX:+UseSerialGC -XX:MaxRAMPercentage=60 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -Xss512k` |
+| DRAWINGS app | 768 MB | Spring Boot + Thymeleaf; JVM tunada i `SERVER_TOMCAT_THREADS_MAX=40` |
+| DRAWINGS MySQL | 1 GB | `performance_schema=OFF`, `innodb_buffer_pool_size=256M`, `max_connections=40` |
+| SerraSport | 256 MB | Apache estàtic |
 | CaptionIt web / PostgREST / SSE | 128 MB / 128 MB / 256 MB | build Vite, PostgREST i Node SSE |
 | CaptionIt PostgreSQL | 768 MB | `shared_buffers` baix, `max_connections` limitat |
 | AdGuard Home | 256 MB | DNS + panell |
@@ -184,11 +185,11 @@ build i càrrega; vegeu el pressupost detallat al `README.md` i `PENDENTS.md`.
   No té cap port publicat a l'host. Contrasenya d'admin forta generada amb
   `scripts/init-filebrowser.sh`; `signup` desactivat. Fail2ban bloqueja IPs amb
   401/403 repetits a `/api/login` (rate limit passiu) i Caddy afegeix capçaleres de
-  seguretat. Si vols rate limit actiu a Caddy, es pot reconstruir amb
-  `xcaddy` + `github.com/mholt/caddy-ratelimit`; no s'inclou per no dependre
-  d'un build extra.
+  seguretat. Caddy és la imatge pròpia `homelab/caddy:local` amb el mòdul
+  `rate_limit` (`images/caddy/Dockerfile`), aplicat a CaptionIt; es pot afegir el
+  mateix bloc `rate_limit` a FileBrowser o altres llocs si cal.
 
-## 5. Serveis nous: AdGuard, Uptime Kuma, Homepage, CaptionIt i FlappyBird
+## 5. Serveis nous: AdGuard, Uptime Kuma, Homepage i CaptionIt
 
 - **AdGuard Home** (`homelab-adguard`, `compose/adguard.yml`, perfil
   `monitoring`): mode bridge a `edge` + `dns_egress`; publica només
@@ -229,21 +230,17 @@ build i càrrega; vegeu el pressupost detallat al `README.md` i `PENDENTS.md`.
     → `captionit-web:80`. Límit de cos 256 KB. `basic_auth` a tot el lloc com a
     protecció per defecte (el model d'autenticació del projecte no és apte per
     exposició oberta: `/broadcast`, `/answers` i `/votes` sense auth i RLS
-    permissives).
+    permissives). `rate_limit` de 120 peticions/minut per IP (mòdul de la
+    imatge pròpia `homelab/caddy:local`, `images/caddy/Dockerfile`).
+    `encode zstd gzip` només a `/api/*` i al frontend (mai a `/sse/*`);
+    `Cache-Control` immutable per a `/assets/*` i `no-cache` per a la resta.
   - El timeout global de Caddy 2.10 només defineix `read_body`, `read_header`
     i `idle`; no hi ha `write`/`write_idle` granular, de manera que els streams
     SSE llargs no es tallen.
-- **FlappyBird** (`homelab-flappybird`, `compose/apps/flappybird.yml`, perfil
-  `sites`): Apache estàtic amb `images/apache/flappybird.conf` (`.wasm` →
-  `application/wasm`, `.pck` → `application/octet-stream`, `Cache-Control`
-  llarg) i muntatge `:ro` de `${APPS_DIR}/FlappyBird/web`, generat per
-  `scripts/extract-flappybird.sh` (extreu `Games/FlappyBird-Web.zip` i renombra
-  `Flappy Bird.html` → `index.html`). Caddy `45-flappybird.caddy` → `flappybird:80`.
 - **Apache endurit** (tots els serveis Apache): `images/apache/apache-hardening.conf`
   es munta com a `zz-homelab.conf` per carregar-se després de `security.conf`
   de Debian i carrega `mod_headers` condicionalment (`ServerTokens Prod`,
-  `ServerSignature Off`, `TraceEnable Off`, bloqueig de `.git`/fitxers
-  sensibles).
+  `ServerSignature Off`, `TraceEnable Off`, bloqueig de `.git`/fitxers sensibles).
 
 ## 6. Secrets i configuració
 

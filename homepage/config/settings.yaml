@@ -2,6 +2,9 @@
 # ${STATE_DIR}/homepage/config si encara no existeix).
 # Els secrets i dominis surten de variables HOMEPAGE_VAR_* del .env mitjançant
 # la sintaxi {{HOMEPAGE_VAR_NOM}} (Homepage les substitueix en llegir els YAML).
+# Nota: a Homepage v2.10.0 els widgets adguard/filebrowser/uptimekuma no
+# auto-refresquen periòdicament (només en carregar o recuperar el focus), que
+# ja és més lleuger que un refreshInterval de 30–60 s; no s'hi pot configurar.
 title: Homelab
 language: ca
 theme: dark

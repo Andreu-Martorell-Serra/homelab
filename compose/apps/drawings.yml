@@ -4,6 +4,11 @@ services:
     container_name: homelab-drawings-mysql
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Només a la xarxa interna del projecte; cap port publicat.
     networks:
       - drawings_backend
@@ -16,6 +21,12 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      # Tuning per al límit d'1 GB i poc trànsit (estalvi ~150–300 MB)
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=40
+      - --table-open-cache=256
+      - --innodb-buffer-pool-instances=1
     volumes:
       - ${STATE_DIR}/drawings/mysql:/var/lib/mysql
     security_opt:
@@ -38,6 +49,11 @@ services:
     container_name: homelab-drawings-app
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       drawings-mysql:
         condition: service_healthy
@@ -51,6 +67,11 @@ services:
       # Darrere Caddy (TLS): cookies només HTTPS i respectar X-Forwarded-*
       SESSION_COOKIE_SECURE: "true"
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # Tuning Spring Boot/Tomcat per a poc trànsit (1.5 CPU / 768 MB)
+      SERVER_TOMCAT_THREADS_MAX: "40"
+      SPRING_JPA_OPEN_IN_VIEW: "false"
+      # JVM tunada (mateix criteri que Barcodes)
+      JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -XX:MaxRAMPercentage=60 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -Xss512k"
       TZ: ${TZ:-Europe/Madrid}
     cap_drop:
       - ALL

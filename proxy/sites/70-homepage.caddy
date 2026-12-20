@@ -11,5 +11,6 @@
 		{$HOMEPAGE_BASIC_AUTH_USER} {$HOMEPAGE_BASIC_AUTH_HASH}
 	}
 
+	encode zstd gzip
 	reverse_proxy homepage:3000
 }

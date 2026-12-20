@@ -9,6 +9,11 @@ services:
     container_name: homelab-captionit-db
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Només a la xarxa interna del projecte; cap port publicat.
     networks:
       - captionit_backend
@@ -73,6 +78,11 @@ services:
     container_name: homelab-captionit-postgrest
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       captionit-db:
         condition: service_healthy
@@ -119,6 +129,11 @@ services:
     container_name: homelab-captionit-sse
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       captionit-db:
         condition: service_healthy
@@ -167,6 +182,11 @@ services:
     container_name: homelab-captionit-web
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - edge
     volumes:

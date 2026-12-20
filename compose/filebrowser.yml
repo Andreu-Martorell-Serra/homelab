@@ -4,6 +4,11 @@ services:
     image: filebrowser/filebrowser:v2.31.2
     container_name: homelab-filebrowser
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Sense ports publicats: només accessible via Caddy (edge) amb HTTPS.
     networks:
       - edge

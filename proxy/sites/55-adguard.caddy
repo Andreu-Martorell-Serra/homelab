@@ -12,5 +12,6 @@
 	@not_lan not remote_ip private_ranges
 	respond @not_lan "Not Found" 404
 
+	encode zstd gzip
 	reverse_proxy adguard:3000
 }

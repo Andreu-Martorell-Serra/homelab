@@ -10,8 +10,6 @@ include:
   - compose/apps/barcodes.yml
   - compose/apps/drawings.yml
   - compose/apps/serrasport.yml
-  - compose/apps/portfolio.yml
-  - compose/apps/flappybird.yml
   - compose/apps/captionit.yml
   - compose/adguard.yml
   - compose/monitoring.yml

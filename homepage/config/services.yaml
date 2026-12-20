@@ -19,16 +19,6 @@
         description: Web de SerraSport
         server: homelab
         container: homelab-serrasport
-    - Portfolio:
-        href: "https://{{HOMEPAGE_VAR_PORTFOLIO_DOMAIN}}"
-        description: Portfolio personal (perfil sites)
-        server: homelab
-        container: homelab-portfolio
-    - FlappyBird:
-        href: "https://{{HOMEPAGE_VAR_FLAPPYBIRD_DOMAIN}}"
-        description: Joc FlappyBird (Godot Web)
-        server: homelab
-        container: homelab-flappybird
     - CaptionIt:
         href: "https://{{HOMEPAGE_VAR_CAPTIONIT_DOMAIN}}"
         description: Joc de CaptionIt (basic auth)

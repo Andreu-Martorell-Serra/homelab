@@ -7,6 +7,23 @@ services:
     container_name: homelab-barcodes
     profiles: ["apps"]
     restart: unless-stopped
+    # JVM tunada per al límit de 512 MB: SerialGC, heap 60% (~307 MB),
+    # només 2 processadors actius i metaspace limitat. Substitueix l'ENTRYPOINT
+    # del Dockerfile del projecte (que fixa -XX:MaxRAMPercentage=75.0).
+    entrypoint:
+      - java
+      - -XX:+UseSerialGC
+      - -XX:MaxRAMPercentage=60
+      - -XX:ActiveProcessorCount=2
+      - -XX:MaxMetaspaceSize=128m
+      - -Xss512k
+      - -jar
+      - /app/app.jar
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # No publica ports: només a 'edge' darrere Caddy.
     networks:
       - edge

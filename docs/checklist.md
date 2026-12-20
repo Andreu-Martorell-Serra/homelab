@@ -43,12 +43,34 @@
 ## Logs i observabilitat
 
 - [ ] `docker compose logs --since 1h <servei>` sense errors repetitius.
+- [ ] Límit de logs Docker actiu a tots els serveis:
+      `docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Options}}' $(docker ps -q)`
+      mostra `map[max-file:3 max-size:10m]` (o `max-file:3`/`max-size:10m`).
 - [ ] `/var/log/caddy/access.log` creix i rota (fitxers `access-*.log.gz`,
       límit ~50 MiB × 10).
 - [ ] `journalctl -u homelab-backup -u homelab-ddns` mostra execucions correctes.
 - [ ] `sudo journalctl -u docker --since today` sense errors de disc/xarxa.
 - [ ] Alertes/avisos revisats: espai de disc, temperatura (`vcgencmd measure_temp`),
       salut NVMe (`sudo smartctl -a /dev/nvme0n1`) i SD (`dmesg | grep -i mmc`).
+
+## Optimitzacions i memòria de l'host
+
+- [ ] `swapon --show` mostra `/dev/zram0` (prioritat 100) i `/swapfile`
+      (prioritat 10, al NVMe, mai a la microSD).
+- [ ] `zramctl` mostra ~2 GB (25 % de 8 GB) amb algorisme `lz4`.
+- [ ] `sysctl vm.swappiness vm.vfs_cache_pressure` retorna `10` i `50`.
+- [ ] `journalctl --disk-usage` és ≤ 500 MB.
+- [ ] `systemctl is-enabled fstrim.timer` retorna `enabled`; `findmnt -no OPTIONS /`
+      inclou `noatime` (si no, afegir-lo a `/etc/fstab`).
+- [ ] Caddy és `homelab/caddy:local` amb el mòdul de rate limit:
+      `docker compose exec caddy caddy list-modules | grep rate_limit`.
+- [ ] Cache i compressió: un asset de SerraSport/CaptionIt (`/assets/...`) retorna
+      `Cache-Control: public, max-age=31536000, immutable` i `Content-Encoding: gzip`
+      o `zstd`; l'HTML retorna `Cache-Control: no-cache`.
+- [ ] CaptionIt: superar 120 peticions/minut des de la mateixa IP retorna `429`;
+      `/sse/*` **no** retorna `Content-Encoding` (stream SSE sense comprimir).
+- [ ] Després d'un build, `docker builder prune` i `docker image prune` (o
+      `docker system df` per revisar l'espai).
 
 ## TLS i renovació
 
@@ -96,7 +118,7 @@
 - [ ] Els fitxers creats per FileBrowser/Samba/NFS mantenen propietari
       `PUID:PGID` i permisos coherents.
 
-## Serveis nous (AdGuard, Uptime Kuma, Homepage, CaptionIt, FlappyBird)
+## Serveis nous (AdGuard, Uptime Kuma, Homepage i CaptionIt)
 
 - [ ] **AdGuard**: `https://adguard.example.com` només respon des de la LAN
       (des d'una IP pública ha de donar 404); `dig @192.0.2.10 example.com`
@@ -107,27 +129,25 @@
       AdGuard cau; retenció del query log limitada (24–72 h).
 - [ ] **Uptime Kuma**: `https://uptime.example.com` demana `basic_auth` de
       Caddy, el login i les actualitzacions en temps real funcionen, hi ha
-      monitors dels serveis i almenys un canal de notificació provat, i la
-      status page existeix (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
+      monitors dels serveis (intervals de 60 s i retenció curta) i almenys un
+      canal de notificació provat, i la status page existeix (slug a
+      `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
 - [ ] **Homepage**: `https://home.example.com` demana `basic_auth`; es veuen
-      tots els serveis i els widgets d'AdGuard/FileBrowser/Uptime Kuma carreguen;
-      l'estat dels contenidors surt pel `docker-socket-proxy` (prova que
-      `/images/json` retorna 403); `HOMEPAGE_ALLOWED_HOSTS` inclou el domini.
+      tots els serveis i els widgets d'AdGuard/FileBrowser/Uptime Kuma carreguen
+      (a v2.10.0 aquests widgets no auto-refresquen periòdicament: actualitzen
+      en carregar o recuperar el focus); l'estat dels contenidors surt pel
+      `docker-socket-proxy` (prova que `/images/json` retorna 403);
+      `HOMEPAGE_ALLOWED_HOSTS` inclou el domini.
 - [ ] **CaptionIt**: `https://captionit.example.com` demana `basic_auth`;
       `/api/templates` retorna JSON sense `Access-Control-Allow-Origin`;
       `/sse/health` retorna `{"status":"ok"}`; un stream `/sse/events` aguanta
-      més de 2 minuts; un cos > 256 KB retorna 413; el joc funciona amb 2
+      més de 2 minuts i no porta `Content-Encoding`; un cos > 256 KB retorna 413;
+      superar 120 peticions/minut per IP retorna 429; el joc funciona amb 2
       navegadors. Els endpoints `/broadcast`, `/answers` i `/votes` **no** són
       accessibles sense el `basic_auth` (no treure'l fins endureix RLS/endpoints).
 - [ ] **CaptionIt DB**: `captionit-db` només és a `captionit_backend` (mai a
       `edge`); `pg_dumpall` del backup es pot restaurar en un volum nou; els
       scripts `initdb` no es re-executen amb el volum ple.
-- [ ] **FlappyBird**: `scripts/extract-flappybird.sh` executat;
-      `https://flappy.example.com` carrega el joc (WebGL2); `.wasm` surt com
-      `application/wasm` i `.pck` com `application/octet-stream`; Apache retorna
-      `Server: Apache` sense versió.
-- [ ] **Portfolio** (si s'activa): perfil `sites`, `35-portfolio.caddy` renombrat,
-      domini i certificat OK.
 - [ ] **RAM**: `docker stats --no-stream` amb tots els serveis actius dins dels
       límits i amb marge suficient (vegeu el pressupost del `README.md`).
 

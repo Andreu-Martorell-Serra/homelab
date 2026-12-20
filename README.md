@@ -9,7 +9,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > als llocs marcats amb `CHANGE_ME` o `example.com`.
 
 > **Estat:** tots els serveis del pla ja estan implementats al repositori
-> (Barcodes, DRAWINGS, SerraSport, Portfolio, FlappyBird, CaptionIt, AdGuard
+> (Barcodes, DRAWINGS, SerraSport, CaptionIt, AdGuard
 > Home, Uptime Kuma, Homepage i NAS). El que falta és posar dominis/DNS,
 > secrets reals, comptes, maquinari i activar perfils al servidor: tot el que
 > queda pendent (tasques prèvies, proves a la Pi i optimitzacions) és a
@@ -36,7 +36,6 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN via Caddy | `compose/adguard.yml`, `proxy/sites/55-adguard.caddy` |
 | Uptime Kuma / Homepage | HTTPS amb `basic_auth` de Caddy | `compose/monitoring.yml`, `65-uptime-kuma.caddy`, `70-homepage.caddy` |
 | CaptionIt | Mateix origen `/api` + `/sse`; `basic_auth` a Caddy (fins endureix RLS) | `compose/apps/captionit.yml`, `50-captionit.caddy` |
-| FlappyBird | Export web estàtic extret amb `scripts/extract-flappybird.sh` | `compose/apps/flappybird.yml`, `45-flappybird.caddy` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
 | CGNAT | **No** (si canvia, vegeu `docs/architecture.md#cgnat`) | — |
 
@@ -63,8 +62,6 @@ certificats amb normalitat.
         │  │  ├─ barcodes.example.com  → barcodes:8080             │  │
         │  │  ├─ drawings.example.com  → drawings-app:8080         │  │
         │  │  ├─ serrasport.example.com→ serrasport:80             │  │
-        │  │  ├─ portfolio.example.com → portfolio:80 (opcional)   │  │
-        │  │  ├─ flappy.example.com    → flappybird:80             │  │
         │  │  ├─ captionit.example.com → web / PostgREST / SSE     │  │
         │  │  ├─ files.example.com     → filebrowser:8080          │  │
         │  │  ├─ home.example.com      → homepage:3000 (auth)      │  │
@@ -129,14 +126,15 @@ Esquema recomanat amb LVM (script destructiu d'exemple a `scripts/00-partition-n
 `/srv/homelab` (estat de contenidors) pot viure a `lv_root` o, si vols, moure's
 a `lv_docker`/un LV propi. La microSD de 64 GB es munta a `/mnt/backup-sd`
 (`ext4`, `noatime`, `nofail`) per a restic. No es fan servir particions de swap
-a la SD; swap opcional a NVMe o zram.
+a la SD: el coixí de memòria és zram (25 % de la RAM, `lz4`, prioritat 100) +
+swapfile de 4 GB al NVMe (`/swapfile`, prioritat 10), implementat a
+`scripts/apply-host-tuning.sh` (mai swap a la microSD).
 
 ### RAM (8 GB) — pressupost amb tots els serveis
 
 Els valors són **límits** (`mem_limit`) i **consum real estimat**; el consum
 normal és inferior als límits. Tots els serveis del pla ja estan implementats
-al compose (Portfolio i FlappyBird depenen del perfil `sites`; la resta,
-d'`apps`/`nfs`/`monitoring`).
+al compose i s'activen amb els perfils `apps`, `nfs` i `monitoring`.
 
 | Component | Estat | `mem_limit` | Consum real ~0 trànsit |
 | --- | --- | --- | --- |
@@ -149,8 +147,6 @@ d'`apps`/`nfs`/`monitoring`).
 | DRAWINGS app | ara | 768 MB | 300–450 MB |
 | DRAWINGS MySQL | ara | 1 GB | 350–550 MB |
 | SerraSport | ara | 256 MB | 10–25 MB |
-| Portfolio | implementat (`sites`) | 128 MB | 10–25 MB |
-| FlappyBird | implementat (`sites`) | 128 MB | 15–35 MB |
 | CaptionIt web | implementat | 128 MB | 10–25 MB |
 | CaptionIt PostgREST | implementat | 128 MB | 15–30 MB |
 | CaptionIt SSE | implementat | 128–256 MB | 40–80 MB |
@@ -161,23 +157,30 @@ d'`apps`/`nfs`/`monitoring`).
 | docker-socket-proxy | implementat | 64 MB | 10–20 MB |
 | Plantilles Apache/PHP i Tomcat | opcional | 256 MB + 768 MB | no engegar amb la resta |
 
-**Totals orientatius (amb tots els serveis nous i Portfolio/FlappyBird):**
+**Totals orientatius (amb tots els serveis del homelab):**
 
 | Escenari | RAM |
 | --- | --- |
-| Límits totals (incl. SO ~0,7 GB) | ~6,4–6,8 GB |
-| Consum real amb **0 trànsit** | ~2,0–3,1 GB (típic ~2,5 GB) |
-| Consum real amb **poc trànsit** | ~2,8–4,4 GB (típic ~3,6 GB) |
-| Consum real amb **10 usuaris simultanis per app** | ~3,9–5,9 GB (típic ~4,5–5 GB) |
+| Límits totals (incl. SO ~0,7 GB) | ~6,2–6,6 GB |
+| Consum real amb **0 trànsit** | ~1,9–3,1 GB (típic ~2,5 GB) |
+| Consum real amb **poc trànsit** | ~2,7–4,4 GB (típic ~3,6 GB) |
+| Consum real amb **10 usuaris simultanis per app** | ~3,8–5,9 GB (típic ~4,5–5 GB) |
 
 - Amb 10 usuaris simultanis per aplicació el límit real serà la CPU (4 nuclis)
   i la xarxa, no la RAM; els serveis més pesats (DRAWINGS+MySQL, CaptionIt) poden
   tocar els límits.
 - Els **pics de build** (npm/Maven/Docker build) són puntuals i només passen en
   desplegar o actualitzar; no es recompila en reiniciar. Fer els builds d'un a un.
-- Les optimitzacions pendents (poden baixar el consum real a ~3,5–4,5 GB en
-  l'escenari de 10 usuaris) són a [`PENDENTS.md`](PENDENTS.md) (§7).
-- Recomanat: zram/swap al NVMe (mai a la microSD) com a coixí davant pics.
+- Les optimitzacions del **bloc 1** ja estan aplicades al repositori (límits de
+  logs Docker, tuning de JVM/MySQL/Spring, compressió i cache a Caddy
+  i rate limit amb una imatge pròpia de Caddy) i poden
+  baixar el consum real a ~3,5–4,5 GB en l'escenari de 10 usuaris. El que queda
+  pendent (executar `scripts/apply-host-tuning.sh` a la Pi, ajustos
+  d'interfície d'Uptime Kuma/AdGuard/Homepage i millores de codi de projecte)
+  és a [`PENDENTS.md`](PENDENTS.md) (§7).
+- Coixí de memòria: zram + swapfile de 4 GB al NVMe (mai a la microSD) via
+  `scripts/apply-host-tuning.sh`, amb `vm.swappiness=10` i `journald` limitat a
+  500 MB.
 
 ## 2. Projectes en aquest directori (inventari)
 
@@ -188,12 +191,7 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 | `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` (llest) |
 | `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` (llest) |
 | `SerraSport` | Web estàtica Vite | `compose/apps/serrasport.yml` (build previ) |
-| `Portfolio` | HTML/CSS/JS estàtic | `compose/apps/portfolio.yml` + `35-portfolio.caddy.disabled` (preparat; cal activar perfil `sites` i renombrar el `.caddy`) |
-| `Template-SpringBoot` | Plantilla Spring Boot + MySQL | Copiar patró de DRAWINGS quan es personalitzi |
-| `Template-vite` | Plantilla Vite/Tailwind | Igual que SerraSport quan es personalitzi |
 | `CaptionIt` | PostgreSQL 17 + PostgREST + SSE Node + frontend Vite (build de producció) | `compose/apps/captionit.yml` + `50-captionit.caddy` (mateix origen `/api` i `/sse`, `basic_auth` a Caddy) |
-| `FlappyBird` | Joc Godot amb export web estàtic | `compose/apps/flappybird.yml` + `45-flappybird.caddy`; extreure amb `scripts/extract-flappybird.sh` |
-| `Andreu-Martorell-Serra` | README de perfil | No es desplega |
 | AdGuard Home | DNS/bloqueig LAN (servei nou) | `compose/adguard.yml` + `55-adguard.caddy` (53 LAN + panell només LAN) |
 | Uptime Kuma | Monitoratge i alertes (servei nou) | `compose/monitoring.yml` + `65-uptime-kuma.caddy` |
 | Homepage | Panell d'inici (servei nou) | `compose/monitoring.yml` + `70-homepage.caddy` + `homepage/config/` |
@@ -214,8 +212,6 @@ homelab/
 │   │   ├── barcodes.yml
 │   │   ├── drawings.yml
 │   │   ├── serrasport.yml
-│   │   ├── portfolio.yml
-│   │   ├── flappybird.yml
 │   │   └── captionit.yml
 │   └── templates/                # Plantilles per nous projectes
 │       ├── apache-php.yml
@@ -225,7 +221,8 @@ homelab/
 │   └── sites/                    # Un fitxer .caddy per domini
 ├── homepage/config/              # Plantilles YAML de Homepage ({{HOMEPAGE_VAR_*}})
 ├── images/
-│   ├── apache/                   # php.ini, hardening Apache, flappybird.conf
+│   ├── apache/                   # php.ini i hardening Apache
+│   ├── caddy/Dockerfile          # Caddy 2.10.2 + caddy-ratelimit (rate_limit)
 │   ├── captionit/web.Dockerfile  # build de producció del frontend (Node -> Apache)
 │   ├── samba/                    # Dockerfile + entrypoint
 │   └── nfs/                      # Dockerfile + entrypoint + exports (arm64)
@@ -257,9 +254,9 @@ curl -fsSL https://get.docker.com | sudo sh   # Docker Engine + Compose plugin
 sudo cp /opt/homelab/.env.example /opt/homelab/.env && sudo chown root:docker /opt/homelab/.env && sudo chmod 640 /opt/homelab/.env
 sudo nano /opt/homelab/.env                 # posa els TEUS valors i secrets
 sudo /opt/homelab/scripts/bootstrap-host.sh # crea directoris i permisos
+sudo /opt/homelab/scripts/apply-host-tuning.sh # zram + swapfile NVMe + sysctl + fstrim
 sudo /opt/homelab/scripts/apply-ufw.sh      # UFW + cadena DOCKER-USER (53 només LAN)
-# Per a tots els serveis: COMPOSE_PROFILES=apps,nfs,sites,monitoring a .env
-# (abans cal executar scripts/extract-flappybird.sh per generar FlappyBird/web)
+# Per a tots els serveis: COMPOSE_PROFILES=apps,nfs,monitoring a .env
 cd /opt/homelab && sudo docker compose up -d --build
 sudo /opt/homelab/scripts/init-filebrowser.sh
 sudo /opt/homelab/scripts/set-samba-user.sh
@@ -287,8 +284,21 @@ timers de DDNS i backups (`systemd/`).
 
 - `docker compose config --quiet` amb `.env.example` (perfils `apps,nfs` i tots
   els perfils actius): OK.
-- `caddy validate` (imatge `caddy:2.10.2`) amb el `Caddyfile` i els llocs
-  actius: `Valid configuration`.
+- `caddy validate` amb la imatge pròpia `homelab/caddy:local` (Caddy 2.10.2 +
+  `caddy-ratelimit`, `images/caddy/Dockerfile`) i tots els llocs actius:
+  `Valid configuration`; `caddy list-modules` inclou `http.handlers.rate_limit`.
+  Prova de fum amb el `Caddyfile` de prova: `429 Too Many Requests` en superar
+  el límit, `encode zstd gzip` comprimeix HTML/JSON i no recomprimeix el `.wasm`
+  que ja arriba amb `Content-Encoding: gzip` (~9,7 MB en lloc de ~39,5 MB).
+- **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) als 18 serveis
+  dels 12 mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
+  `eclipse-temurin:25-jre`; flags de MySQL validats amb
+  `mysqld --validate-config`; `Cache-Control` i `encode` a Caddy validats
+  (SerraSport/CaptionIt: `/assets/*` immutable i HTML `no-cache`; CaptionIt
+  sense `encode` a `/sse/*`); script
+  `apply-host-tuning.sh` validat amb `bash -n` (zram, swapfile NVMe, sysctl,
+  journald i fstrim); YAML de Homepage validat i nota de refresc verificada al
+  codi de v2.10.0.
 - Sintaxi de tots els scripts `.sh` (`bash -n`): OK; finals de línia LF.
 - FileBrowser `v2.31.2` provat amb `settings.json`: login correcte `200`,
   contrasenya incorrecta `403`, i el filtre `caddy-auth` coincideix amb el log
@@ -323,10 +333,6 @@ timers de DDNS i backups (`systemd/`).
   `private_ranges`).
 - **Uptime Kuma** 2.5.13: arrenca en mode assistent amb SQLite a
   `${STATE_DIR}/uptime-kuma` (volum local NVMe), `read_only` i healthcheck OK.
-- **FlappyBird**: `scripts/extract-flappybird.sh` extreu el ZIP i renombra
-  `Flappy Bird.html` → `index.html`; Apache serveix `.wasm` com `application/wasm`,
-  `.pck` com `application/octet-stream`, JS com `text/javascript` i aplica
-  `Cache-Control`; `Server: Apache` (sense versió).
 - **SerraSport**: `npm ci && npm run build` provat en una còpia temporal;
   `dist/` amb rutes `/assets/...` (base `/`) servit correctament per l'Apache
   endurit.
@@ -355,7 +361,8 @@ timers de DDNS i backups (`systemd/`).
 - CaptionIt, Homepage i Uptime Kuma estan protegits amb `basic_auth` de Caddy
   (els 401 repetits entren al filtre `caddy-auth`). CaptionIt **no** és apte per
   exposició oberta sense auth: els endpoints `/broadcast`, `/answers` i `/votes`
-  del SSE no tenen autenticació i les RLS són permissives; el `basic_auth` és la
-  protecció per defecte fins que s'endureixi l'aplicació.
+  del SSE no tenen autenticació i les RLS són permissives; el `basic_auth` i el
+  `rate_limit` de Caddy (120 peticions/minut per IP) són la protecció per defecte
+  fins que s'endureixi l'aplicació.
 - El panell d'AdGuard només és accessible des d'IPs privades (`private_ranges` a
   Caddy); el port 3000 no es publica mai i el 53 no s'ha de reenviar mai al router.

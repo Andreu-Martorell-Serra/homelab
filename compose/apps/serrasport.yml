@@ -5,6 +5,11 @@ services:
     container_name: homelab-serrasport
     profiles: ["apps"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - edge
     volumes:

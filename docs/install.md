@@ -22,8 +22,8 @@ LAN_CIDR=192.0.2.10/24
    `192.0.2.10`. No reenviïs SSH, SMB, NFS, MySQL ni res més.
 3. **DNS**:
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
-     `serrasport`, `portfolio`, `flappy`, `captionit`, `homepage`, `uptime`,
-     `adguard`) → IP pública actual, o `CNAME` cap al teu nom DDNS.
+     `serrasport`, `captionit`, `homepage`, `uptime`, `adguard`) → IP pública
+     actual, o `CNAME` cap al teu nom DDNS.
    - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
      `scripts/ddns-update.sh`.
    - Clients: que apuntin el seu domini a la IP pública/DDNS (vegeu
@@ -90,17 +90,28 @@ LAN_CIDR=192.0.2.10/24
    Comprova que el muntatge `/srv/nas` i `/var/lib/docker` (si LVM) també són a
    `/etc/fstab` i que `mount -a` no dona errors.
 
-5. **Optimitzacions bàsiques**:
+5. **Optimitzacions bàsiques de l'host** (zram, swapfile al NVMe, sysctl,
+   journald i fstrim). El script és idempotent i comprova que l'arrel és al NVMe
+   abans de crear cap swapfile (mai swap a la microSD). Executa'l des de la
+   còpia del repo (a la Fase 2 el tindràs a `/opt/homelab`):
 
    ```bash
-   sudo sed -i 's/^#*vm.swappiness=.*/vm.swappiness=10/' /etc/sysctl.conf
-   echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-homelab.conf
-   sudo sysctl --system
-   # Evita que el journal faci créixer sense límit
-   sudo mkdir -p /etc/systemd/journald.conf.d
-   printf '[Journal]\nSystemMaxUse=500M\n' | sudo tee /etc/systemd/journald.conf.d/size.conf
-   sudo systemctl restart systemd-journald
+   sudo bash /media/$USER/bootfs/homelab/scripts/apply-host-tuning.sh
+   # o, després de copiar el repo: sudo bash /opt/homelab/scripts/apply-host-tuning.sh
+   swapon --show
+   zramctl
+   sysctl vm.swappiness vm.vfs_cache_pressure
+   systemctl is-enabled fstrim.timer
    ```
+
+   Aplica: zram del 25 % de la RAM (~2 GB amb 8 GB, `lz4`, prioritat 100) via
+   `zram-tools`; `/swapfile` de 4 GB al NVMe (prioritat 10, afegit a
+   `/etc/fstab`); `vm.swappiness=10` i `vm.vfs_cache_pressure=50`
+   (`/etc/sysctl.d/99-homelab.conf`); journald amb `SystemMaxUse=500M`
+   (`/etc/systemd/journald.conf.d/size.conf`); i `fstrim.timer`. Variables
+   opcionals: `SWAP_SIZE_GB`, `SWAP_FILE`, `ZRAM_PERCENT`, `ZRAM_ALGO`,
+   `ZRAM_PRIORITY`, `SWAP_PRIORITY`. Si l'arrel no és NVMe el script s'atura;
+   per forçar-ho (no recomanat) `ALLOW_SWAP_ON_NON_NVME=1`.
 
 ## Fase 2 — Seguretat de l'host (SSH, UFW, Fail2ban)
 
@@ -114,8 +125,6 @@ LAN_CIDR=192.0.2.10/24
    git clone https://github.com/Andreu-Martorell-Serra/Barcodes.git /opt/apps/Barcodes
    git clone https://github.com/Andreu-Martorell-Serra/DRAWINGS.git /opt/apps/DRAWINGS
    git clone https://github.com/Andreu-Martorell-Serra/SerraSport.git /opt/apps/SerraSport
-   git clone https://github.com/Andreu-Martorell-Serra/Portfolio.git /opt/apps/Portfolio
-   git clone https://github.com/Andreu-Martorell-Serra/FlappyBird.git /opt/apps/FlappyBird
    git clone https://github.com/Andreu-Martorell-Serra/CaptionIt.git /opt/apps/CaptionIt
    ```
 
@@ -204,9 +213,8 @@ LAN_CIDR=192.0.2.10/24
    Caddy (`CAPTIONIT/HOMEPAGE/UPTIME_KUMA_BASIC_AUTH_HASH`) genera'ls amb
    `docker run --rm caddy:2.10.2 caddy hash-password` i posa'ls **entre
    cometes simples** (`'$2a$14$...'`) perquè Compose no interpoli els `$`.
-   `COMPOSE_PROFILES` per defecte és `apps,nfs`; afegeix-hi `sites` i
-   `monitoring` quan vulguis Portfolio/FlappyBird, AdGuard, Uptime Kuma i
-   Homepage.
+   `COMPOSE_PROFILES` per defecte és `apps,nfs`; afegeix-hi `monitoring` per
+   activar AdGuard, Uptime Kuma i Homepage.
 
 3. **Bootstrap de directoris i permisos**:
 
@@ -234,9 +242,11 @@ LAN_CIDR=192.0.2.10/24
    docker compose logs -f caddy
    ```
 
-   Hauries de veure l'obtenció de certificats per als dominis actius. Cal que
-   els registres DNS ja apuntin a la IP pública i que els ports 80/443 arribin a
-   la Pi.
+   El primer `up` construeix la imatge pròpia `homelab/caddy:local`
+   (`images/caddy/Dockerfile`: Caddy 2.10.2 + `caddy-ratelimit` amb `xcaddy`),
+   que pot trigar uns minuts a la Pi i necessita Internet. Hauries de veure
+   l'obtenció de certificats per als dominis actius. Cal que els registres DNS
+   ja apuntin a la IP pública i que els ports 80/443 arribin a la Pi.
 
 2. Comprovacions:
 
@@ -261,12 +271,11 @@ LAN_CIDR=192.0.2.10/24
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
    ```
 
-## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport, Portfolio, FlappyBird, CaptionIt i plantilles
+## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport, CaptionIt i plantilles
 
 Activa els perfils al `.env`: `COMPOSE_PROFILES=apps,nfs` per defecte; afegeix-hi
-`sites` (Portfolio i FlappyBird) i `monitoring` (AdGuard, Uptime Kuma i Homepage)
-quan els vulguis. Les plantilles Apache/Tomcat queden al perfil `templates` i no
-s'aixequen soles.
+`monitoring` (AdGuard, Uptime Kuma i Homepage) quan els vulguis. Les plantilles
+Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
 
 1. **Barcodes** (Java 25, contenidor propi):
 
@@ -299,26 +308,7 @@ s'aixequen soles.
    El contenidor munta `${APPS_DIR}/SerraSport/dist` en només lectura. Cada
    vegada que canviïs el projecte, `npm run build` i `docker compose restart serrasport`.
 
-4. **Portfolio** (opcional, estàtic): per defecte està amb perfil `sites`. Si el
-   vols, afegeix `sites` a `COMPOSE_PROFILES` o aixeca'l amb
-   `docker compose --profile sites up -d portfolio` i renombra
-   `proxy/sites/35-portfolio.caddy.disabled` a `.caddy`.
-
-5. **FlappyBird** (export web estàtic de Godot, perfil `sites`):
-
-   ```bash
-   sudo bash /opt/homelab/scripts/extract-flappybird.sh   # llegeix ${APPS_DIR}/FlappyBird/Games/FlappyBird-Web.zip
-   ls -lh /opt/apps/FlappyBird/web                        # index.html, Flappy Bird.wasm, Flappy Bird.pck...
-   cd /opt/homelab && docker compose --profile sites up -d flappybird
-   ```
-
-   El script extreu el ZIP a `${APPS_DIR}/FlappyBird/web`, renombra
-   `Flappy Bird.html` → `index.html` i deixa la resta de noms amb espais tal
-   qual. Apache serveix `.wasm` com `application/wasm` i `.pck` com
-   `application/octet-stream` (`images/apache/flappybird.conf`). Caddy:
-   `45-flappybird.caddy` → `flappybird:80`. Cal WebGL2 al navegador.
-
-6. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`):
+4. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`):
 
    ```bash
    cd /opt/homelab
@@ -339,7 +329,7 @@ s'aixequen soles.
    - Prova el stream SSE més de 2 minuts (`curl -N -u ... https://captionit.example.com/sse/events`)
      i comprova `/sse/health` i `/api/templates` (sense capçaleres CORS).
 
-7. **Plantilla Apache + PHP** (per a un client/projecte PHP):
+5. **Plantilla Apache + PHP** (per a un client/projecte PHP):
 
    ```bash
    # Copia la carpeta del projecte a sites/template o munta'n una de pròpia
@@ -350,7 +340,7 @@ s'aixequen soles.
    `proxy/sites/80-apache-template.caddy`, posa el domini, valida i recarrega
    Caddy (com a `docs/new-client-domain.md`).
 
-8. **Plantilla Tomcat** (WAR Java):
+6. **Plantilla Tomcat** (WAR Java):
 
    ```bash
    cp /ruta/app.war /opt/homelab/tomcat/webapps/app.war
@@ -397,7 +387,7 @@ s'aixequen soles.
    - Obre `https://uptime.example.com` (basic_auth de Caddy; usuari/hash a
      `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
    - Crea els monitors: HTTP interns (`barcodes:8080/health`, `drawings-app:8080`,
-     `serrasport:80`, `portfolio:80`, `flappybird:80`, `captionit-web:80`,
+     `serrasport:80`, `captionit-web:80`,
      `captionit-sse:3001/health`, `captionit-postgrest:3000`, `filebrowser:8080`),
      DNS/TCP 53 a `LAN_IP`, Samba 445, NFS 2049, HTTPS públics de cada domini.
    - Configura almenys un canal de notificació (ntfy/Telegram/Discord/SMTP) i
