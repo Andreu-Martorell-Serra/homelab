@@ -16,7 +16,7 @@
         container: homelab-drawings-app
     - SerraSport:
         href: "https://{{HOMEPAGE_VAR_SERRASPORT_DOMAIN}}"
-        description: Web de SerraSport
+        description: Pendent de confirmació del client
         server: homelab
         container: homelab-serrasport
     - CaptionIt:

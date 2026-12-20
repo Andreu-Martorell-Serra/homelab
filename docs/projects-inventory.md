@@ -8,7 +8,7 @@ d'aquest repo.
 | --- | --- | --- | --- |
 | **Barcodes** | Java 25, servidor HTTP propi, web estàtica, Dockerfile multietapa, `/health` | Llest per contenidor | Servei `barcodes` a `compose/apps/barcodes.yml`, xarxa `edge`, memòria 512 MB. Domini `BARCODES_DOMAIN`. |
 | **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Dockerfile i compose de desenvolupament | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`. Cal treure `phpmyadmin` i ports publicats; `SESSION_COOKIE_SECURE=true`. Domini `DRAWINGS_DOMAIN`. |
-| **SerraSport** | Web estàtica Vite (Node 20.19+/22.12+) | Build a `dist/` | Servei `serrasport` (Apache de `php:8.3-apache-bookworm`) muntant `dist/` en ro; cal `npm ci && npm run build` abans. Domini `SERRASPORT_DOMAIN`. |
+| **SerraSport** | Web estàtica Vite (Node 20.19+/22.12+) | Build a `dist/` | Pendent de confirmació del client: no desplegar fins que l'aprovi. Si la rebutja, eliminar del homelab; si l'aprova, servir `dist/` amb `compose/apps/serrasport.yml` després de `npm ci && npm run build`. Domini `SERRASPORT_DOMAIN`. |
 | **CaptionIt** | PostgreSQL 17 + PostgREST + SSE Node + Vite | Compose de desenvolupament amb CORS i URLs `localhost` | Adaptat a `compose/apps/captionit.yml`: build de producció del frontend (`images/captionit/web.Dockerfile`, `/api` i `/sse` mateix origen), PostgreSQL/PostgREST/SSE a `captionit_backend`, CORS restringit i capçaleres CORS eliminades a Caddy, `basic_auth` a `50-captionit.caddy` com a protecció per defecte. Domini `CAPTIONIT_DOMAIN`. |
 | **AdGuard Home** | DNS + bloqueig (servei nou) | Imatge `adguard/adguardhome:v1.0.2` | `compose/adguard.yml` (perfil `monitoring`): bridge `edge`+`dns_egress`, 53 tcp/udp només a `LAN_IP`, panell només LAN via Caddy (`55-adguard.caddy`). Domini `ADGUARD_DOMAIN`. |
 | **Uptime Kuma** | Monitoratge (servei nou) | Imatge `louislam/uptime-kuma:2.5.13` | `compose/monitoring.yml` (perfil `monitoring`): SQLite a `${STATE_DIR}/uptime-kuma`, `edge`+`monitoring`, Caddy amb `basic_auth` (`65-uptime-kuma.caddy`). Domini `UPTIME_KUMA_DOMAIN`. |
@@ -20,7 +20,7 @@ d'aquest repo.
 | --- | --- | --- | --- |
 | Barcodes | `barcodes.example.com` | `barcodes:8080` | només via Caddy |
 | DRAWINGS | `drawings.example.com` | `drawings-app:8080` | només via Caddy |
-| SerraSport | `serrasport.example.com` | `serrasport:80` | només via Caddy |
+| SerraSport (si s'aprova) | `serrasport.example.com` | `serrasport:80` | només via Caddy |
 | CaptionIt | `captionit.example.com` | web:80 / postgrest:3000 / sse:3001 | només via Caddy (mateix origen, `basic_auth`) |
 | FileBrowser | `files.example.com` | `filebrowser:8080` | només via Caddy |
 | Homepage | `home.example.com` | `homepage:3000` | només via Caddy (`basic_auth`) |

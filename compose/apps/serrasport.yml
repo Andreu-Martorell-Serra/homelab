@@ -1,5 +1,6 @@
 services:
   serrasport:
+    # Desplega només després que el client confirmi que vol l'app.
     # Requereix build previ: cd ${APPS_DIR}/SerraSport && npm ci && npm run build
     image: php:8.3-apache-bookworm
     container_name: homelab-serrasport

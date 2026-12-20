@@ -64,7 +64,8 @@
       inclou `noatime` (si no, afegir-lo a `/etc/fstab`).
 - [ ] Caddy és `homelab/caddy:local` amb el mòdul de rate limit:
       `docker compose exec caddy caddy list-modules | grep rate_limit`.
-- [ ] Cache i compressió: un asset de SerraSport/CaptionIt (`/assets/...`) retorna
+- [ ] Si el client aprova SerraSport, cache i compressió: un asset de
+      SerraSport/CaptionIt (`/assets/...`) retorna
       `Cache-Control: public, max-age=31536000, immutable` i `Content-Encoding: gzip`
       o `zstd`; l'HTML retorna `Cache-Control: no-cache`.
 - [ ] CaptionIt: superar 120 peticions/minut des de la mateixa IP retorna `429`;

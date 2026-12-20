@@ -8,12 +8,14 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > que has de canviar són a `.env` (copia `.env.example` a `.env` al servidor) i
 > als llocs marcats amb `CHANGE_ME` o `example.com`.
 
-> **Estat:** tots els serveis del pla ja estan implementats al repositori
-> (Barcodes, DRAWINGS, SerraSport, CaptionIt, AdGuard
-> Home, Uptime Kuma, Homepage i NAS). El que falta és posar dominis/DNS,
-> secrets reals, comptes, maquinari i activar perfils al servidor: tot el que
+> **Estat:** els serveis del pla estan implementats al repositori
+> (Barcodes, DRAWINGS, SerraSport —pendent de confirmació del client—,
+> CaptionIt, AdGuard Home, Uptime Kuma, Homepage i NAS). El que falta és posar
+> dominis/DNS, secrets reals, comptes, maquinari i activar perfils al servidor: tot el que
 > queda pendent (tasques prèvies, proves a la Pi i optimitzacions) és a
 > [`PENDENTS.md`](PENDENTS.md).
+> **SerraSport no s'ha de desplegar fins que el client confirmi que vol l'app**;
+> si la rebutja, s'eliminarà del homelab.
 
 ## 0. Assumpcions i valors a inserir
 
@@ -61,7 +63,7 @@ certificats amb normalitat.
         │  │ caddy  (ports 80/443; també connectat a "egress")      │  │
         │  │  ├─ barcodes.example.com  → barcodes:8080             │  │
         │  │  ├─ drawings.example.com  → drawings-app:8080         │  │
-        │  │  ├─ serrasport.example.com→ serrasport:80             │  │
+        │  │  ├─ serrasport.example.com→ serrasport:80 (si s'aprova)│  │
         │  │  ├─ captionit.example.com → web / PostgREST / SSE     │  │
         │  │  ├─ files.example.com     → filebrowser:8080          │  │
         │  │  ├─ home.example.com      → homepage:3000 (auth)      │  │
@@ -146,7 +148,7 @@ al compose i s'activen amb els perfils `apps`, `nfs` i `monitoring`.
 | Barcodes (Java) | ara | 512 MB | 250–400 MB |
 | DRAWINGS app | ara | 768 MB | 300–450 MB |
 | DRAWINGS MySQL | ara | 1 GB | 350–550 MB |
-| SerraSport | ara | 256 MB | 10–25 MB |
+| SerraSport | pendent de confirmació del client | 256 MB | 10–25 MB |
 | CaptionIt web | implementat | 128 MB | 10–25 MB |
 | CaptionIt PostgREST | implementat | 128 MB | 15–30 MB |
 | CaptionIt SSE | implementat | 128–256 MB | 40–80 MB |
@@ -157,7 +159,7 @@ al compose i s'activen amb els perfils `apps`, `nfs` i `monitoring`.
 | docker-socket-proxy | implementat | 64 MB | 10–20 MB |
 | Plantilles Apache/PHP i Tomcat | opcional | 256 MB + 768 MB | no engegar amb la resta |
 
-**Totals orientatius (amb tots els serveis del homelab):**
+**Totals orientatius (amb SerraSport si el client l'aprova):**
 
 | Escenari | RAM |
 | --- | --- |
@@ -190,7 +192,7 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 | --- | --- | --- |
 | `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` (llest) |
 | `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` (llest) |
-| `SerraSport` | Web estàtica Vite | `compose/apps/serrasport.yml` (build previ) |
+| `SerraSport` | Web estàtica Vite | Pendent de confirmació del client; desplegar només si l'aprova. Si la rebutja, eliminar-la del homelab. |
 | `CaptionIt` | PostgreSQL 17 + PostgREST + SSE Node + frontend Vite (build de producció) | `compose/apps/captionit.yml` + `50-captionit.caddy` (mateix origen `/api` i `/sse`, `basic_auth` a Caddy) |
 | AdGuard Home | DNS/bloqueig LAN (servei nou) | `compose/adguard.yml` + `55-adguard.caddy` (53 LAN + panell només LAN) |
 | Uptime Kuma | Monitoratge i alertes (servei nou) | `compose/monitoring.yml` + `65-uptime-kuma.caddy` |
@@ -333,9 +335,9 @@ timers de DDNS i backups (`systemd/`).
   `private_ranges`).
 - **Uptime Kuma** 2.5.13: arrenca en mode assistent amb SQLite a
   `${STATE_DIR}/uptime-kuma` (volum local NVMe), `read_only` i healthcheck OK.
-- **SerraSport**: `npm ci && npm run build` provat en una còpia temporal;
-  `dist/` amb rutes `/assets/...` (base `/`) servit correctament per l'Apache
-  endurit.
+- **SerraSport** (prova temporal, no desplegada; pendent de confirmació del
+  client): `npm ci && npm run build` provat en una còpia temporal; `dist/` amb
+  rutes `/assets/...` (base `/`) servit correctament per l'Apache endurit.
 - **Apache endurit**: `mod_headers` carregat condicionalment i configuració
   muntada com a `zz-homelab.conf` (després de `security.conf`) perquè
   `ServerTokens Prod` i les capçaleres `Cache-Control` tinguin efecte.

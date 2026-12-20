@@ -8,7 +8,7 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy (container)
                  Host header + SNI ───────────┤
                                               ├─ barcodes.example.com   → barcodes:8080
                                               ├─ drawings.example.com   → drawings-app:8080
-                                              ├─ serrasport.example.com → serrasport:80
+                                              ├─ serrasport.example.com → serrasport:80 (si s'aprova)
                                               ├─ captionit.example.com  → web / postgrest:3000 / sse:3001
                                               ├─ files.example.com      → filebrowser:8080
                                               ├─ home.example.com       → homepage:3000 (basic_auth)
@@ -37,8 +37,8 @@ Client (DNS, només LAN)     ──► AdGuard :53 (LAN_IP) ──► upstream D
 Per a comoditat, els noms dels serveis propis són variables a `.env`
 (`BARCODES_DOMAIN`, `DRAWINGS_DOMAIN`, `FILES_DOMAIN`, `SERRASPORT_DOMAIN`,
 `CAPTIONIT_DOMAIN`, `HOMEPAGE_DOMAIN`, `UPTIME_KUMA_DOMAIN`, `ADGUARD_DOMAIN`)
-i el `Caddyfile`
-els interpola amb `{$VAR}`. Els dominis de clients es poden escriure
+i el `Caddyfile` les interpola amb `{$VAR}`; `SERRASPORT_DOMAIN` només es
+configura si el client aprova l'app. Els dominis de clients es poden escriure
 directament al seu fitxer `.caddy`.
 
 ### TLS / ACME
@@ -152,7 +152,7 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | Barcodes | 512 MB | Java amb `-XX:+UseSerialGC -XX:MaxRAMPercentage=60 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -Xss512k` |
 | DRAWINGS app | 768 MB | Spring Boot + Thymeleaf; JVM tunada i `SERVER_TOMCAT_THREADS_MAX=40` |
 | DRAWINGS MySQL | 1 GB | `performance_schema=OFF`, `innodb_buffer_pool_size=256M`, `max_connections=40` |
-| SerraSport | 256 MB | Apache estàtic |
+| SerraSport (si el client l'aprova) | 256 MB | Apache estàtic |
 | CaptionIt web / PostgREST / SSE | 128 MB / 128 MB / 256 MB | build Vite, PostgREST i Node SSE |
 | CaptionIt PostgreSQL | 768 MB | `shared_buffers` baix, `max_connections` limitat |
 | AdGuard Home | 256 MB | DNS + panell |

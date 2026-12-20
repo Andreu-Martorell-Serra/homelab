@@ -22,8 +22,8 @@ LAN_CIDR=192.0.2.10/24
    `192.0.2.10`. No reenviïs SSH, SMB, NFS, MySQL ni res més.
 3. **DNS**:
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
-     `serrasport`, `captionit`, `homepage`, `uptime`, `adguard`) → IP pública
-     actual, o `CNAME` cap al teu nom DDNS.
+     `captionit`, `homepage`, `uptime`, `adguard`) → IP pública actual, o
+     `CNAME` cap al teu nom DDNS. `serrasport` només si el client aprova l'app.
    - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
      `scripts/ddns-update.sh`.
    - Clients: que apuntin el seu domini a la IP pública/DDNS (vegeu
@@ -124,6 +124,7 @@ LAN_CIDR=192.0.2.10/24
    sudo chown -R deploy:deploy /opt/homelab /opt/apps
    git clone https://github.com/Andreu-Martorell-Serra/Barcodes.git /opt/apps/Barcodes
    git clone https://github.com/Andreu-Martorell-Serra/DRAWINGS.git /opt/apps/DRAWINGS
+   # Només si el client aprova SerraSport:
    git clone https://github.com/Andreu-Martorell-Serra/SerraSport.git /opt/apps/SerraSport
    git clone https://github.com/Andreu-Martorell-Serra/CaptionIt.git /opt/apps/CaptionIt
    ```
@@ -271,7 +272,7 @@ LAN_CIDR=192.0.2.10/24
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
    ```
 
-## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport, CaptionIt i plantilles
+## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport (si s'aprova), CaptionIt i plantilles
 
 Activa els perfils al `.env`: `COMPOSE_PROFILES=apps,nfs` per defecte; afegeix-hi
 `monitoring` (AdGuard, Uptime Kuma i Homepage) quan els vulguis. Les plantilles
@@ -297,13 +298,16 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    `phpmyadmin` en producció; si el necessites, fes-ho amb perfil temporal i
    publicat només a `127.0.0.1`.
 
-3. **SerraSport** (web estàtica Vite servida per Apache):
+3. **SerraSport** (només si el client confirma que vol l'app):
 
    ```bash
    cd /opt/apps/SerraSport && npm ci && npm run build
    cd /opt/homelab && docker compose up -d serrasport
    curl -I https://serrasport.example.com
    ```
+
+   Si el client no l'aprova, no clonis ni despleguis SerraSport; elimina-la del
+   homelab si es descarta.
 
    El contenidor munta `${APPS_DIR}/SerraSport/dist` en només lectura. Cada
    vegada que canviïs el projecte, `npm run build` i `docker compose restart serrasport`.
@@ -387,7 +391,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    - Obre `https://uptime.example.com` (basic_auth de Caddy; usuari/hash a
      `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
    - Crea els monitors: HTTP interns (`barcodes:8080/health`, `drawings-app:8080`,
-     `serrasport:80`, `captionit-web:80`,
+     `captionit-web:80` (SerraSport només si l'aprova el client),
      `captionit-sse:3001/health`, `captionit-postgrest:3000`, `filebrowser:8080`),
      DNS/TCP 53 a `LAN_IP`, Samba 445, NFS 2049, HTTPS públics de cada domini.
    - Configura almenys un canal de notificació (ntfy/Telegram/Discord/SMTP) i
