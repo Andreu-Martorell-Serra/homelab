@@ -22,7 +22,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 
 | Variable / assumpte | Valor assumit | On es canvia |
 | --- | --- | --- |
-| Sistema operatiu | Raspberry Pi OS Lite 64-bit (Bookworm/Trixie) | Instal·lació |
+| Sistema operatiu | Raspberry Pi OS Lite 64-bit (Bookworm/Trixie) — [descàrrega oficial](https://www.raspberrypi.com/software/operating-systems/) i [Raspberry Pi Imager](https://www.raspberrypi.com/software/) | Instal·lació |
 | Accés públic | IPv4 pública + port forwarding 80/443/tcp i 443/udp al router | Router |
 | IP local de la Pi | `192.0.2.10` (reserva DHCP al router) | Router / `LAN_CIDR` |
 | Interfície LAN | `end0` (Pi 5; comprova-ho amb `ip -br link`) | `.env` (`LAN_IFACE`) |

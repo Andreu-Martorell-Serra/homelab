@@ -48,10 +48,14 @@ LAN_CIDR=192.0.2.10/24
 
 ## Fase 1 — NVMe, SO i microSD de backups
 
-1. Grava **Raspberry Pi OS Lite 64-bit** al NVMe (amb lector USB o xarxa) amb
-   Raspberry Pi Imager: hostname `homelab`, usuari `deploy`, clau SSH pública,
-   sense serveis extra. Habilita l'arrencada des de NVMe (EEPROM/boot order) si
-   cal amb `sudo raspi-config` o `rpi-eeprom-config`.
+1. Al PC, instal·la **Raspberry Pi Imager**
+   (https://www.raspberrypi.com/software/). Si baixes la imatge a part,
+   descarrega **Raspberry Pi OS Lite 64-bit** de
+   https://www.raspberrypi.com/software/operating-systems/ i verifica'n el
+   SHA256 publicat allà. Grava-la al NVMe (amb lector USB o xarxa) o prepara
+   una SD/USB live amb Imager: hostname `homelab`, usuari `deploy`, clau SSH
+   pública, sense serveis extra. Habilita l'arrencada des de NVMe
+   (EEPROM/boot order) si cal amb `sudo raspi-config` o `rpi-eeprom-config`.
 2. Primer arrencat des del NVMe, actualitza i instal·la utilitats de disc:
 
    ```bash
