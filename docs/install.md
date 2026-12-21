@@ -20,24 +20,31 @@ LAN_CIDR=192.0.2.10/24
    la Pi 5 (o configura IP estàtica a l'host).
 2. **Port forwarding** al router: només `80/tcp`, `443/tcp`, `443/udp` cap a
    `192.0.2.10`. No reenviïs SSH, DNS, bases de dades ni altres serveis.
+   Si tens **doble NAT** (router de l'ISP + router propi), fes el reenviament
+   als dos routers o, millor, posa el router de l'ISP en mode bridge.
 3. **DNS**:
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
-     `captionit`, `homepage`, `uptime`, `adguard`) → IP pública actual, o
+     `captionit`, `home`, `uptime`, `adguard`) → IP pública actual, o
      `CNAME` cap al teu nom DDNS.
    - SerraSport (només si el client aprova l'app): domini propi contractat a
      IONOS o Hostinger (no un subdomini del domini principal), amb `A`/`CNAME`
      al panell del proveïdor cap a la IP pública/DDNS.
    - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
-     `scripts/ddns-update.sh`.
+     `scripts/ddns-update.sh`. Sense domini propi pots fer servir el hostname
+     gratuït de deSEC (`el-teu-nom.dedyn.io`) com a `DOMAIN`: el DDNS actualitza
+     l'`A` d'aquest hostname i els subdominis (`barcodes`, `drawings`, ...) hi
+     apunten amb `CNAME` (individuals o wildcard `*`); Caddy els valida per
+     HTTP-01 igualment.
    - Clients: que apuntin el seu domini a la IP pública/DDNS (vegeu
      `docs/new-client-domain.md`).
    - **Mai** no reenviïs el port 53 al router: AdGuard només escolta a la LAN.
 4. **Claus SSH**: al teu PC, `ssh-keygen -t ed25519 -C "homelab"` i copia la
    clau pública a la Pi (`~/.ssh/authorized_keys` de l'usuari `deploy`).
-5. Comprova que l'IP pública que veu Internet coincideix amb la del router:
-   `curl -4 https://ifconfig.me/ip` des de dins la LAN i compara-la amb la WAN
-   del router. Si són diferents i la WAN és `100.64.0.0/10` o privada, tens
-   CGNAT (vegeu `docs/architecture.md#cgnat`).
+5. Comprova que l'IP pública que veu Internet coincideix amb la WAN del router
+   que connecta a l'ISP: `curl -4 https://ifconfig.me/ip` des de dins la LAN.
+   Si tens doble NAT, mira la WAN del router exterior. Si és diferent de la IP
+   pública i és `100.64.0.0/10` o privada, tens CGNAT (vegeu
+   `docs/architecture.md#cgnat`).
 
 ## Fase 1 — NVMe, SO i microSD de backups
 

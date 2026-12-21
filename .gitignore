@@ -6,6 +6,7 @@
 *.pem
 *.crt
 restic-password
+.local-secrets/
 
 # Estat, logs i dades
 logs/

@@ -28,7 +28,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Interfície LAN | `end0` (Pi 5; comprova-ho amb `ip -br link`) | `.env` (`LAN_IFACE`) |
 | Xarxa local | `192.0.2.10/24` | `.env` (`LAN_CIDR`) |
 | Domini propi | `example.com` (subdominis per servei; SerraSport a part, si s'aprova) | `.env` (`DOMAIN`, `*_DOMAIN`) |
-| DDNS gratuït | deSEC (`*.dedyn.io`) i/o DuckDNS (`*.duckdns.org`) | `.env` + `scripts/ddns-update.sh` |
+| DDNS gratuït | deSEC (`*.dedyn.io`) i/o DuckDNS (`*.duckdns.org`); a deSEC pot ser el `DOMAIN` base amb subdominis `CNAME` | `.env` + `scripts/ddns-update.sh` |
 | Dominis de clients | DNS del client apuntant (A/CNAME) a la IP pública / DDNS | `proxy/sites/` + `scripts/add-client-domain.sh` |
 | Domini de SerraSport (si s'aprova) | Domini propi contractat a IONOS o Hostinger, amb DNS cap a la IP pública/DDNS | Panell IONOS/Hostinger + `.env` (`SERRASPORT_DOMAIN`) |
 | Proxy invers | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/` |
@@ -40,7 +40,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Uptime Kuma / Homepage | HTTPS amb `basic_auth` de Caddy | `compose/monitoring.yml`, `65-uptime-kuma.caddy`, `70-homepage.caddy` |
 | CaptionIt | Mateix origen `/api` + `/sse`; `basic_auth` a Caddy (fins endureix RLS) | `compose/apps/captionit.yml`, `50-captionit.caddy` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
-| CGNAT | **No** (si canvia, vegeu `docs/architecture.md#cgnat`) | — |
+| CGNAT | **No** (supòsit; comprova-ho a la Fase 0; si n'hi ha, vegeu `docs/architecture.md#cgnat`) | — |
 
 Si el teu proveïdor et dona IPv4 dinàmica, el bloc IPv4 pública continua sent
 vàlid: cal actualitzar el DNS amb DDNS (inclòs) i Caddy renova/emissió els

@@ -28,6 +28,9 @@ Client (DNS, només LAN)     ──► AdGuard :53 (LAN_IP) ──► upstream D
 2. **DDNS gratuït** (`algo.dedyn.io`, `algo.duckdns.org`): el DNS apunta a la
    IP pública; `scripts/ddns-update.sh` + timer systemd actualitzen el registre
    quan canvia la IP. Caddy emet i renova el certificat igualment per HTTP-01.
+   A deSEC, el mateix hostname DDNS pot ser el `DOMAIN` base: els subdominis
+   hi apunten amb `CNAME` (o wildcard `*`) i el timer actualitza només l'`A`
+   arrel.
 3. **Dominis de clients**: el client crea un `A` (o `CNAME`) del seu domini cap
    a la teva IP pública (o cap al teu DDNS); tu crees un fitxer a
    `proxy/sites/` amb el domini i l'upstream del contenidor del client i
@@ -69,6 +72,10 @@ seu fitxer `.caddy`.
   443/udp cap a la IP fixa de la Pi. Si la IPv4 és dinàmica, activa el timer
   DDNS (`systemd/homelab-ddns.timer`) i posa els registres `A`/`CNAME` apuntant
   al nom DDNS.
+- **Doble NAT** (router de l'ISP + router propi): el port forwarding s'ha de
+  fer als dos routers o posar el router de l'ISP en mode bridge. La WAN del
+  router exterior és la que ha de coincidir amb la IP pública; si és
+  `100.64.0.0/10` o privada, hi ha CGNAT a més.
 - **CGNAT amb IPv6 pública** (alternativa futura): publica `AAAA` al DDNS i obre
   només IPv6 al router; Let's Encrypt pot validar per IPv6 si el port 80 hi és
   accessible. Si no hi ha IPv6 entrant, caldrà túnel.
