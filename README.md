@@ -38,6 +38,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 mai!) | UFW + router |
 | AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN via Caddy | `compose/adguard.yml`, `proxy/sites/55-adguard.caddy` |
 | Uptime Kuma / Homepage | HTTPS amb `basic_auth` de Caddy | `compose/monitoring.yml`, `65-uptime-kuma.caddy`, `70-homepage.caddy` |
+| Alertes d'Uptime Kuma | Correu per SMTP (p. ex. Gmail amb contrasenya d'aplicació); paràmetres a la UI i al gestor de contrasenyes | UI d'Uptime Kuma |
 | CaptionIt | Mateix origen `/api` + `/sse`; `basic_auth` a Caddy (fins endureix RLS) | `compose/apps/captionit.yml`, `50-captionit.caddy` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
 | CGNAT | **No** (supòsit; comprova-ho a la Fase 0; si n'hi ha, vegeu `docs/architecture.md#cgnat`) | — |

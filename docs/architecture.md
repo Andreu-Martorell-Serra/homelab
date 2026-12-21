@@ -209,7 +209,10 @@ Són estimacions, no mesures de la Pi; vegeu el detall i les hipòtesis a
   `${STATE_DIR}/uptime-kuma` (NVMe local), `read_only`, xarxes `edge` +
   `monitoring`, `NODE_OPTIONS=--max-old-space-size=160`. Caddy el publica a
   `uptime.example.com` amb `basic_auth`. `backup.sh` l'atura breument
-  (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma consistent.
+  (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma consistent. Les
+  alertes es configuren per correu SMTP des de la UI; les credencials (p. ex.
+  contrasenya d'aplicació) queden a SQLite i al gestor de contrasenyes, mai al
+  repo.
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`): `HOMEPAGE_ALLOWED_HOSTS`
   obligatori (`${HOMEPAGE_DOMAIN},localhost,127.0.0.1`); YAML versionats a
   `homepage/config/` (es copien a `${STATE_DIR}/homepage/config` al bootstrap) i

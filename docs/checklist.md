@@ -130,8 +130,8 @@
       AdGuard cau; retenció del query log limitada (24–72 h).
 - [ ] **Uptime Kuma**: `https://uptime.example.com` demana `basic_auth` de
       Caddy, el login i les actualitzacions en temps real funcionen, hi ha
-      monitors dels serveis (intervals de 60 s i retenció curta) i almenys un
-      canal de notificació provat, i la status page existeix (slug a
+      monitors dels serveis (intervals de 60 s i retenció curta) i el canal de
+      notificació per correu (SMTP) provat, i la status page existeix (slug a
       `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
 - [ ] **Homepage**: `https://home.example.com` demana `basic_auth`; es veuen
       tots els serveis i els widgets d'AdGuard/FileBrowser/Uptime Kuma carreguen
