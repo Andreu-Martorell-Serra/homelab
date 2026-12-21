@@ -133,7 +133,8 @@ swapfile de 4 GB al NVMe (`/swapfile`, prioritat 10), implementat a
 
 Els valors són **límits** (`mem_limit`) i **consum real estimat**; el consum
 normal és inferior als límits. Tots els serveis del pla ja estan implementats
-al compose i s'activen amb els perfils `apps` i `monitoring`.
+al compose i s'activen amb els perfils `apps` i `monitoring` (i `serrasport`
+a part, només si el client aprova l'app; les plantilles queden a `templates`).
 
 | Component | Estat | `mem_limit` | Consum real ~0 trànsit |
 | --- | --- | --- | --- |
@@ -275,11 +276,12 @@ timers de DDNS i backups (`systemd/`).
 - `docker compose config --quiet` amb `.env.example` (perfils `apps` i tots
   els perfils actius): OK.
 - `caddy validate` amb la imatge pròpia `homelab/caddy:local` (Caddy 2.10.2 +
-  `caddy-ratelimit`, `images/caddy/Dockerfile`) i tots els llocs actius:
-  `Valid configuration`; `caddy list-modules` inclou `http.handlers.rate_limit`.
+  `caddy-ratelimit`, `images/caddy/Dockerfile`) i els 7 llocs actius (amb
+  `30-serrasport.caddy.disabled` pendent del client): `Valid configuration`;
+  `caddy list-modules` inclou `http.handlers.rate_limit`.
   Prova de fum amb el `Caddyfile` de prova: `429 Too Many Requests` en superar
-  el límit, `encode zstd gzip` comprimeix HTML/JSON i no recomprimeix el `.wasm`
-  que ja arriba amb `Content-Encoding: gzip` (~9,7 MB en lloc de ~39,5 MB).
+  el límit, `encode zstd gzip` comprimeix HTML/JSON i respecta les respostes
+  que ja arriben comprimides (no les recomprimeix).
 - **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) als 16 serveis
   dels 10 mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
   `eclipse-temurin:25-jre`; flags de MySQL validats amb

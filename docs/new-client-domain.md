@@ -61,14 +61,16 @@ Crea `proxy/sites/60-client-<nom>.caddy`:
 client.com, www.client.com {
 	import security_headers
 	import log_common
+	encode zstd gzip
 	reverse_proxy apache-client:80
 }
 ```
 
 - Si és un backend Java/Tomcat: `reverse_proxy tomcat-client:8080`.
-- Si necessites capçaleres o límit de cos, afegeix-les dins del bloc.
+- Si necessites capçaleres o límit de cos, afegeix-les dins del bloc. Per a
+  streams SSE/WebSocket sense comprimir, treu `encode zstd gzip` d'aquest lloc.
 - No cal tocar el `Caddyfile` global: s'importa automàticament
-  `sites/*.caddy` (només fitxers `.caddy`, no `.example`).
+  `sites/*.caddy` (només fitxers `.caddy`, no `.example`/`.disabled`).
 
 ## 4. Validar i recarregar Caddy
 

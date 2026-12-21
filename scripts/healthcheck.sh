@@ -192,21 +192,23 @@ check_cert() {
     fi
 }
 
-for d in "${BARCODES_DOMAIN:-}" "${DRAWINGS_DOMAIN:-}" "${SERRASPORT_DOMAIN:-}" "${FILES_DOMAIN:-}"; do
+check_cert_if_site() {
+    local site="$1"
+    local d="$2"
+    # Només es comprova el certificat dels llocs Caddy actius (.caddy); els
+    # .disabled/.example no els demana Caddy.
+    [[ -f "${HOMELAB_DIR}/proxy/sites/${site}" ]] || return 0
     check_cert "$d"
-done
-if [[ -f "${HOMELAB_DIR}/proxy/sites/50-captionit.caddy" ]]; then
-    check_cert "${CAPTIONIT_DOMAIN:-}"
-fi
-if [[ -f "${HOMELAB_DIR}/proxy/sites/55-adguard.caddy" ]]; then
-    check_cert "${ADGUARD_DOMAIN:-}"
-fi
-if [[ -f "${HOMELAB_DIR}/proxy/sites/65-uptime-kuma.caddy" ]]; then
-    check_cert "${UPTIME_KUMA_DOMAIN:-}"
-fi
-if [[ -f "${HOMELAB_DIR}/proxy/sites/70-homepage.caddy" ]]; then
-    check_cert "${HOMEPAGE_DOMAIN:-}"
-fi
+}
+
+check_cert_if_site "10-barcodes.caddy" "${BARCODES_DOMAIN:-}"
+check_cert_if_site "20-drawings.caddy" "${DRAWINGS_DOMAIN:-}"
+check_cert_if_site "30-serrasport.caddy" "${SERRASPORT_DOMAIN:-}"
+check_cert_if_site "40-files.caddy" "${FILES_DOMAIN:-}"
+check_cert_if_site "50-captionit.caddy" "${CAPTIONIT_DOMAIN:-}"
+check_cert_if_site "55-adguard.caddy" "${ADGUARD_DOMAIN:-}"
+check_cert_if_site "65-uptime-kuma.caddy" "${UPTIME_KUMA_DOMAIN:-}"
+check_cert_if_site "70-homepage.caddy" "${HOMEPAGE_DOMAIN:-}"
 
 # Backup restic
 if mountpoint -q "$BACKUP_MOUNT" && command -v restic >/dev/null 2>&1 && [[ -f "${RESTIC_PASSWORD_FILE:-/etc/homelab/restic-password}" ]]; then

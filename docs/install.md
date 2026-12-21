@@ -298,16 +298,25 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    `phpmyadmin` en producció; si el necessites, fes-ho amb perfil temporal i
    publicat només a `127.0.0.1`.
 
-3. **SerraSport** (només si el client confirma que vol l'app):
+- **SerraSport** (només si el client confirma que vol l'app; perfil `serrasport`):
 
    ```bash
+   # 1) Afegeix 'serrasport' a COMPOSE_PROFILES (.env), p. ex. apps,serrasport
+   # 2) Clona i compila el projecte
    cd /opt/apps/SerraSport && npm ci && npm run build
-   cd /opt/homelab && docker compose up -d serrasport
+   # 3) Activa el lloc de Caddy (està desactivat fins que el client aprova)
+   mv /opt/homelab/proxy/sites/30-serrasport.caddy.disabled /opt/homelab/proxy/sites/30-serrasport.caddy
+   cd /opt/homelab
+   docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile && \
+     docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+   docker compose --profile serrasport up -d serrasport
    curl -I https://serrasport.example.com
    ```
 
-   Si el client no l'aprova, no clonis ni despleguis SerraSport; elimina-la del
-   homelab si es descarta.
+   Si el client no l'aprova, no clonis ni despleguis SerraSport: el perfil
+   `serrasport` i el fitxer `30-serrasport.caddy.disabled` ja queden inactius
+   per defecte (Caddy no demana cap certificat per aquest domini). Si es
+   descarta definitivament, elimina'n la configuració del homelab.
 
    El contenidor munta `${APPS_DIR}/SerraSport/dist` en només lectura. Cada
    vegada que canviïs el projecte, `npm run build` i `docker compose restart serrasport`.

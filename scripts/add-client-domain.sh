@@ -32,6 +32,7 @@ cat > "$FILE" <<EOF
 ${DOMAINS} {
 	import security_headers
 	import log_common
+	encode zstd gzip
 	reverse_proxy ${UPSTREAM}
 }
 EOF

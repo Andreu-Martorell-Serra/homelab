@@ -38,8 +38,10 @@ Per a comoditat, els noms dels serveis propis són variables a `.env`
 (`BARCODES_DOMAIN`, `DRAWINGS_DOMAIN`, `FILES_DOMAIN`, `SERRASPORT_DOMAIN`,
 `CAPTIONIT_DOMAIN`, `HOMEPAGE_DOMAIN`, `UPTIME_KUMA_DOMAIN`, `ADGUARD_DOMAIN`)
 i el `Caddyfile` les interpola amb `{$VAR}`; `SERRASPORT_DOMAIN` només es
-configura si el client aprova l'app. Els dominis de clients es poden escriure
-directament al seu fitxer `.caddy`.
+configura si el client aprova l'app (el servei és al perfil opt-in
+`serrasport` i el lloc `proxy/sites/30-serrasport.caddy.disabled` no es carrega
+fins que s'activa). Els dominis de clients es poden escriure directament al
+seu fitxer `.caddy`.
 
 ### TLS / ACME
 
