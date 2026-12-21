@@ -146,8 +146,8 @@ al compose i s'activen amb els perfils `apps` i `monitoring`.
 | SerraSport | pendent de confirmació del client | 256 MB | 10–25 MB |
 | CaptionIt web | implementat | 128 MB | 10–25 MB |
 | CaptionIt PostgREST | implementat | 128 MB | 15–30 MB |
-| CaptionIt SSE | implementat | 128–256 MB | 40–80 MB |
-| CaptionIt PostgreSQL | implementat | 768 MB–1 GB | 100–180 MB |
+| CaptionIt SSE | implementat | 256 MB | 40–80 MB |
+| CaptionIt PostgreSQL | implementat | 768 MB | 100–180 MB |
 | AdGuard Home | implementat | 256 MB | 40–80 MB |
 | Uptime Kuma | implementat | 256 MB | 120–200 MB |
 | Homepage | implementat | 256 MB | 120–220 MB |

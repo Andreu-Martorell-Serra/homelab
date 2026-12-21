@@ -161,9 +161,12 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | Tomcat | 768 MB | WAR Java (plantilla, no engegar amb la resta) |
 | SO + Docker + agents | ~0,7 GB | |
 
-Total de límits amb tots els serveis actius ~5,9–6,3 GB; el consum real en
-repòs és molt inferior (~2–3 GB). Queden ~1–1,5 GB de marge per a pics de
-build i càrrega; vegeu el pressupost detallat al `README.md` i `PENDENTS.md`.
+Amb SerraSport aprovada, el pressupost orientatiu dels serveis més SO és
+~5,7–6,1 GB; no inclou les plantilles Apache/PHP i Tomcat, que són opcionals i
+no s'han d'aixecar amb la resta. El consum real estimat és ~1,8–3,1 GB en repòs,
+~2,6–4,4 GB amb poc trànsit i ~3,7–5,9 GB amb 10 usuaris simultanis per app.
+Són estimacions, no mesures de la Pi; vegeu el detall i les hipòtesis a
+`README.md` i `PENDENTS.md`.
 
 ## 4. Fitxers: FileBrowser
 
