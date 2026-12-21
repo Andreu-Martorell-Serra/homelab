@@ -16,6 +16,10 @@ backups/*.tar*
 *.db
 *.sqlite
 
+# Imatges ISO i mitjans d'instal·lació (no pujar a Git)
+iso/
+*.iso
+
 # Sistema
 .DS_Store
 Thumbs.db
