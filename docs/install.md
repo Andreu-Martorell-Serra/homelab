@@ -420,8 +420,11 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      `captionit-postgrest:3000`, `filebrowser:8080`; afegeix `serrasport:80`
      només si el client aprova l'app), DNS/TCP 53 a `LAN_IP` i HTTPS públics de
      cada domini.
-   - Configura almenys un canal de notificació (ntfy/Telegram/Discord/SMTP) i
-     crea una status page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
+   - Configura el canal de notificació (correu/SMTP: host, port, usuari,
+     contrasenya d'aplicació/token i destinatari; amb Gmail,
+     `smtp.gmail.com` i contrasenya d'aplicació amb 2FA) i crea una status page
+     (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la contrasenya SMTP al
+     repo.
    - Prova el login i les actualitzacions en temps real (WebSocket) a través de
      Caddy.
 
