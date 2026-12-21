@@ -1,6 +1,8 @@
-# SerraSport (web estàtica Vite servida per Apache) — domini des de .env
+# SerraSport (web estàtica Vite servida per Apache) — domini propi contractat
+# a IONOS o Hostinger, configurat a SERRASPORT_DOMAIN (.env).
 # PENDENT DE CONFIRMACIÓ DEL CLIENT: desactivat (.disabled) perquè Caddy no
 # demani certificats ni exposi res fins que el client aprovi l'app. Si l'aprova,
+# posa el domini real a SERRASPORT_DOMAIN (amb A/CNAME cap a la IP pública/DDNS),
 # renombra aquest fitxer a 30-serrasport.caddy, afegeix el perfil 'serrasport'
 # a COMPOSE_PROFILES (o usa --profile serrasport), fes el build de SerraSport
 # i recarrega Caddy (vegeu docs/install.md, Fase 5).

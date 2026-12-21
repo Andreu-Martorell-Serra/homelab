@@ -23,7 +23,10 @@ LAN_CIDR=192.0.2.10/24
 3. **DNS**:
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
      `captionit`, `homepage`, `uptime`, `adguard`) → IP pública actual, o
-     `CNAME` cap al teu nom DDNS. `serrasport` només si el client aprova l'app.
+     `CNAME` cap al teu nom DDNS.
+   - SerraSport (només si el client aprova l'app): domini propi contractat a
+     IONOS o Hostinger (no un subdomini del domini principal), amb `A`/`CNAME`
+     al panell del proveïdor cap a la IP pública/DDNS.
    - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
      `scripts/ddns-update.sh`.
    - Clients: que apuntin el seu domini a la IP pública/DDNS (vegeu
@@ -124,7 +127,7 @@ LAN_CIDR=192.0.2.10/24
    sudo chown -R deploy:deploy /opt/homelab /opt/apps
    git clone https://github.com/Andreu-Martorell-Serra/Barcodes.git /opt/apps/Barcodes
    git clone https://github.com/Andreu-Martorell-Serra/DRAWINGS.git /opt/apps/DRAWINGS
-   # Només si el client aprova SerraSport:
+   # Només si el client aprova SerraSport (domini propi a IONOS o Hostinger):
    git clone https://github.com/Andreu-Martorell-Serra/SerraSport.git /opt/apps/SerraSport
    git clone https://github.com/Andreu-Martorell-Serra/CaptionIt.git /opt/apps/CaptionIt
    ```
@@ -301,17 +304,23 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
 - **SerraSport** (només si el client confirma que vol l'app; perfil `serrasport`):
 
    ```bash
-   # 1) Afegeix 'serrasport' a COMPOSE_PROFILES (.env), p. ex. apps,serrasport
-   # 2) Clona i compila el projecte
+   # 1) Domini propi contractat a IONOS o Hostinger: crea-hi A/CNAME cap a la
+   #    IP pública/DDNS i posa el hostname real a SERRASPORT_DOMAIN (.env)
+   # 2) Afegeix 'serrasport' a COMPOSE_PROFILES (.env), p. ex. apps,serrasport
+   # 3) Clona i compila el projecte
    cd /opt/apps/SerraSport && npm ci && npm run build
-   # 3) Activa el lloc de Caddy (està desactivat fins que el client aprova)
+   # 4) Activa el lloc de Caddy (està desactivat fins que el client aprova)
    mv /opt/homelab/proxy/sites/30-serrasport.caddy.disabled /opt/homelab/proxy/sites/30-serrasport.caddy
    cd /opt/homelab
    docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile && \
      docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
    docker compose --profile serrasport up -d serrasport
-   curl -I https://serrasport.example.com
+   curl -I https://serrasport.example   # Substitueix-ho pel valor real de SERRASPORT_DOMAIN
    ```
+
+   El domini de SerraSport és un domini propi contractat a IONOS o Hostinger
+   (no un subdomini de `DOMAIN`); Caddy n'obté el certificat per HTTP-01 sense
+   necessitat d'API DNS, sempre que els ports 80/443 arribin a la Pi.
 
    Si el client no l'aprova, no clonis ni despleguis SerraSport: el perfil
    `serrasport` i el fitxer `30-serrasport.caddy.disabled` ja queden inactius

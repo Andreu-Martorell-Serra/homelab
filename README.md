@@ -15,7 +15,8 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > queda pendent (tasques prèvies, proves a la Pi i optimitzacions) és a
 > [`PENDENTS.md`](PENDENTS.md).
 > **SerraSport no s'ha de desplegar fins que el client confirmi que vol l'app**;
-> si la rebutja, s'eliminarà del homelab.
+> si l'aprova, es publicarà amb un domini propi contractat a IONOS o Hostinger
+> (no un subdomini del domini principal); si la rebutja, s'eliminarà del homelab.
 
 ## 0. Assumpcions i valors a inserir
 
@@ -26,9 +27,10 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | IP local de la Pi | `192.0.2.10` (reserva DHCP al router) | Router / `LAN_CIDR` |
 | Interfície LAN | `end0` (Pi 5; comprova-ho amb `ip -br link`) | `.env` (`LAN_IFACE`) |
 | Xarxa local | `192.0.2.10/24` | `.env` (`LAN_CIDR`) |
-| Domini propi | `example.com` (subdominis per servei) | `.env` (`DOMAIN`, `*_DOMAIN`) |
+| Domini propi | `example.com` (subdominis per servei; SerraSport a part, si s'aprova) | `.env` (`DOMAIN`, `*_DOMAIN`) |
 | DDNS gratuït | deSEC (`*.dedyn.io`) i/o DuckDNS (`*.duckdns.org`) | `.env` + `scripts/ddns-update.sh` |
 | Dominis de clients | DNS del client apuntant (A/CNAME) a la IP pública / DDNS | `proxy/sites/` + `scripts/add-client-domain.sh` |
+| Domini de SerraSport (si s'aprova) | Domini propi contractat a IONOS o Hostinger, amb DNS cap a la IP pública/DDNS | Panell IONOS/Hostinger + `.env` (`SERRASPORT_DOMAIN`) |
 | Proxy invers | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/` |
 | Emmagatzematge de fitxers | `/srv/nas`, accessible amb FileBrowser només per HTTPS darrere Caddy | `compose/filebrowser.yml` |
 | Usuari servei | UID/GID `1000` (host `deploy`; FileBrowser) | `.env` (`PUID`, `PGID`) |
@@ -62,7 +64,7 @@ certificats amb normalitat.
         │  │ caddy  (ports 80/443; també connectat a "egress")      │  │
         │  │  ├─ barcodes.example.com  → barcodes:8080             │  │
         │  │  ├─ drawings.example.com  → drawings-app:8080         │  │
-        │  │  ├─ serrasport.example.com→ serrasport:80 (si s'aprova)│  │
+        │  │  ├─ serrasport.example  → serrasport:80 (si s'aprova) │  │
         │  │  ├─ captionit.example.com → web / PostgREST / SSE     │  │
         │  │  ├─ files.example.com     → filebrowser:8080          │  │
         │  │  ├─ home.example.com      → homepage:3000 (auth)      │  │
@@ -188,7 +190,7 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 | --- | --- | --- |
 | `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` (llest) |
 | `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` (llest) |
-| `SerraSport` | Web estàtica Vite | Pendent de confirmació del client; desplegar només si l'aprova. Si la rebutja, eliminar-la del homelab. |
+| `SerraSport` | Web estàtica Vite | Pendent de confirmació del client; desplegar només si l'aprova, amb un domini propi de IONOS o Hostinger. Si la rebutja, eliminar-la del homelab. |
 | `CaptionIt` | PostgreSQL 17 + PostgREST + SSE Node + frontend Vite (build de producció) | `compose/apps/captionit.yml` + `50-captionit.caddy` (mateix origen `/api` i `/sse`, `basic_auth` a Caddy) |
 | AdGuard Home | DNS/bloqueig LAN (servei nou) | `compose/adguard.yml` + `55-adguard.caddy` (53 LAN + panell només LAN) |
 | Uptime Kuma | Monitoratge i alertes (servei nou) | `compose/monitoring.yml` + `65-uptime-kuma.caddy` |
@@ -323,7 +325,8 @@ timers de DDNS i backups (`systemd/`).
 - **Uptime Kuma** 2.5.13: arrenca en mode assistent amb SQLite a
   `${STATE_DIR}/uptime-kuma` (volum local NVMe), `read_only` i healthcheck OK.
 - **SerraSport** (prova temporal, no desplegada; pendent de confirmació del
-  client): `npm ci && npm run build` provat en una còpia temporal; `dist/` amb
+  client; si s'aprova, amb domini propi contractat a IONOS o Hostinger):
+  `npm ci && npm run build` provat en una còpia temporal; `dist/` amb
   rutes `/assets/...` (base `/`) servit correctament per l'Apache endurit.
 - **Apache endurit**: `mod_headers` carregat condicionalment i configuració
   muntada com a `zz-homelab.conf` (després de `security.conf`) perquè

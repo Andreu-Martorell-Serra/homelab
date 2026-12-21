@@ -8,7 +8,7 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy (container)
                  Host header + SNI ───────────┤
                                               ├─ barcodes.example.com   → barcodes:8080
                                               ├─ drawings.example.com   → drawings-app:8080
-                                              ├─ serrasport.example.com → serrasport:80 (si s'aprova)
+                                              ├─ serrasport.example    → serrasport:80 (si s'aprova)
                                               ├─ captionit.example.com  → web / postgrest:3000 / sse:3001
                                               ├─ files.example.com      → filebrowser:8080
                                               ├─ home.example.com       → homepage:3000 (basic_auth)
@@ -32,15 +32,18 @@ Client (DNS, només LAN)     ──► AdGuard :53 (LAN_IP) ──► upstream D
    a la teva IP pública (o cap al teu DDNS); tu crees un fitxer a
    `proxy/sites/` amb el domini i l'upstream del contenidor del client i
    recarregues Caddy. Cada domini rep el seu propi certificat. Vegeu
-   `docs/new-client-domain.md`.
+   `docs/new-client-domain.md`. SerraSport, si el client l'aprova, es tracta
+   com un domini propi d'aquest tipus (contractat a IONOS o Hostinger), no com
+   un subdomini de `example.com`.
 
 Per a comoditat, els noms dels serveis propis són variables a `.env`
 (`BARCODES_DOMAIN`, `DRAWINGS_DOMAIN`, `FILES_DOMAIN`, `SERRASPORT_DOMAIN`,
 `CAPTIONIT_DOMAIN`, `HOMEPAGE_DOMAIN`, `UPTIME_KUMA_DOMAIN`, `ADGUARD_DOMAIN`)
 i el `Caddyfile` les interpola amb `{$VAR}`; `SERRASPORT_DOMAIN` només es
-configura si el client aprova l'app (el servei és al perfil opt-in
+configura si el client aprova l'app, amb un domini propi contractat a IONOS o
+Hostinger (no un subdomini del domini principal). El servei és al perfil opt-in
 `serrasport` i el lloc `proxy/sites/30-serrasport.caddy.disabled` no es carrega
-fins que s'activa). Els dominis de clients es poden escriure directament al
+fins que s'activa. Els dominis de clients es poden escriure directament al
 seu fitxer `.caddy`.
 
 ### TLS / ACME
@@ -55,6 +58,10 @@ seu fitxer `.caddy`.
 - Si més endavant necessites wildcard (`*.example.com`) o domini amb DNS que no
   pugui rebre HTTP-01, caldrà una imatge de Caddy amb el mòdul DNS del
   proveïdor (DNS-01). La base actual no ho requereix.
+- Un domini propi contractat a IONOS o Hostinger (com el de SerraSport si
+  s'aprova) no necessita mòdul DNS-01: n'hi ha prou que el panell del proveïdor
+  apunti el domini a la IP pública/DDNS i que els ports 80/443 arribin a Caddy;
+  la validació HTTP-01 és independent del proveïdor DNS.
 
 ### CGNAT / IPv4 dinàmica
 

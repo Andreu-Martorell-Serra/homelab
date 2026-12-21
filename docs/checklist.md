@@ -85,6 +85,10 @@
 - [ ] El certificat i la configuració de Caddy es guarden a `${STATE_DIR}/caddy`
       (inclòs al backup).
 - [ ] Caddy té el port 80 accessible des d'Internet (necessari per HTTP-01).
+- [ ] SerraSport (només si el client l'aprova): domini propi contractat a IONOS
+      o Hostinger amb `A`/`CNAME` al panell del proveïdor cap a la IP
+      pública/DDNS; certificat Let's Encrypt emès per HTTP-01. No s'activa abans
+      de l'aprovació del client.
 - [ ] Prova de renovació manual (opcional, sense esperar): revisa logs de Caddy
       i `ls -l /srv/homelab/caddy/data/caddy/certificates/`.
 
