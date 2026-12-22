@@ -56,6 +56,14 @@ LAN_CIDR=192.0.2.10/24
    una SD/USB live amb Imager: hostname `homelab`, usuari `homelab-admin`, clau SSH
    pública, sense serveis extra. Habilita l'arrencada des de NVMe
    (EEPROM/boot order) si cal amb `sudo raspi-config` o `rpi-eeprom-config`.
+
+   > **Nota (Imager 2.0.12 + Raspberry Pi OS Trixie):** si fas servir
+   > `rpi-imager --cli --first-run-script ...`, l'Imager afegeix
+   > `systemd.run=/boot/firstrun.sh` a `cmdline.txt`, però a Trixie la partició
+   > de boot es munta a `/boot/firmware`. Cal deixar el camí com
+   > `systemd.run=/boot/firmware/firstrun.sh` (i que `firstrun.sh` esborri
+   > `/boot/firmware/firstrun.sh` en acabar); el `firstrun.sh` local ja es va
+   > preparar així.
 2. Primer arrencat des del NVMe, actualitza i instal·la utilitats de disc:
 
    ```bash
