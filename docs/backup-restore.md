@@ -113,7 +113,7 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
 
 ### Cas B — Recuperació completa en NVMe nou / Pi nova
 
-1. Instal·la Raspberry Pi OS Lite 64-bit al NVMe nou amb usuari `deploy` i la
+1. Instal·la Raspberry Pi OS Lite 64-bit al NVMe nou amb usuari `homelab-admin` i la
    mateixa clau SSH. Instal·la paquets base:
    `sudo apt update && sudo apt install -y restic ufw fail2ban git curl lvm2`
    i Docker Engine + Compose plugin amb `curl -fsSL https://get.docker.com | sudo sh`.

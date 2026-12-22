@@ -33,7 +33,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Domini de SerraSport (si s'aprova) | Domini propi contractat a IONOS o Hostinger, amb DNS cap a la IP pública/DDNS | Panell IONOS/Hostinger + `.env` (`SERRASPORT_DOMAIN`) |
 | Proxy invers | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/` |
 | Emmagatzematge de fitxers | `/srv/nas`, accessible amb FileBrowser només per HTTPS darrere Caddy | `compose/filebrowser.yml` |
-| Usuari servei | UID/GID `1000` (host `deploy`; FileBrowser) | `.env` (`PUID`, `PGID`) |
+| Usuari servei | UID/GID `1000` (host `homelab-admin`; FileBrowser) | `.env` (`PUID`, `PGID`) |
 | Zona horària | `Europe/Madrid` | `.env` (`TZ`) |
 | Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 mai!) | UFW + router |
 | AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN via Caddy | `compose/adguard.yml`, `proxy/sites/55-adguard.caddy` |

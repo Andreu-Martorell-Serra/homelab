@@ -2,7 +2,7 @@
 
 Ordre recomanat. Cada fase acaba amb una comprovació abans de passar a la
 següent. Tots els comandaments s'executen a la Raspberry Pi (via SSH local o
-consola), amb un usuari amb `sudo` (exemple: `deploy`).
+consola), amb un usuari amb `sudo` (exemple: `homelab-admin`).
 
 Variables d'exemple usades als comandaments:
 
@@ -39,7 +39,7 @@ LAN_CIDR=192.0.2.10/24
      `docs/new-client-domain.md`).
    - **Mai** no reenviïs el port 53 al router: AdGuard només escolta a la LAN.
 4. **Claus SSH**: al teu PC, `ssh-keygen -t ed25519 -C "homelab"` i copia la
-   clau pública a la Pi (`~/.ssh/authorized_keys` de l'usuari `deploy`).
+   clau pública a la Pi (`~/.ssh/authorized_keys` de l'usuari `homelab-admin`).
 5. Comprova que l'IP pública que veu Internet coincideix amb la WAN del router
    que connecta a l'ISP: `curl -4 https://ifconfig.me/ip` des de dins la LAN.
    Si tens doble NAT, mira la WAN del router exterior. Si és diferent de la IP
@@ -53,7 +53,7 @@ LAN_CIDR=192.0.2.10/24
    descarrega **Raspberry Pi OS Lite 64-bit** de
    https://www.raspberrypi.com/software/operating-systems/ i verifica'n el
    SHA256 publicat allà. Grava-la al NVMe (amb lector USB o xarxa) o prepara
-   una SD/USB live amb Imager: hostname `homelab`, usuari `deploy`, clau SSH
+   una SD/USB live amb Imager: hostname `homelab`, usuari `homelab-admin`, clau SSH
    pública, sense serveis extra. Habilita l'arrencada des de NVMe
    (EEPROM/boot order) si cal amb `sudo raspi-config` o `rpi-eeprom-config`.
 2. Primer arrencat des del NVMe, actualitza i instal·la utilitats de disc:
@@ -135,7 +135,7 @@ LAN_CIDR=192.0.2.10/24
    ```bash
    sudo mkdir -p /opt/homelab /opt/apps
    sudo cp -a /ruta/al/homelab/. /opt/homelab/
-   sudo chown -R deploy:deploy /opt/homelab /opt/apps
+   sudo chown -R homelab-admin:homelab-admin /opt/homelab /opt/apps
    git clone https://github.com/Andreu-Martorell-Serra/Barcodes.git /opt/apps/Barcodes
    git clone https://github.com/Andreu-Martorell-Serra/DRAWINGS.git /opt/apps/DRAWINGS
    # Només si el client aprova SerraSport (domini propi a IONOS o Hostinger):
@@ -148,12 +148,12 @@ LAN_CIDR=192.0.2.10/24
    ```bash
    sudo install -d -m 755 /etc/ssh/sshd_config.d
    sudo install -m 644 /opt/homelab/security/ssh/99-homelab-hardening.conf /etc/ssh/sshd_config.d/99-homelab-hardening.conf
-   # Edita AllowUsers si el teu usuari no és deploy
+   # Edita AllowUsers si el teu usuari no és homelab-admin
    sudo sshd -t && sudo systemctl reload ssh
    ```
 
    Comprova-ho **sense tancar la sessió actual** obrint una altra terminal:
-   `ssh deploy@192.0.2.10 true`. Si falla, corregeix abans de tancar.
+   `ssh homelab-admin@192.0.2.10 true`. Si falla, corregeix abans de tancar.
 
 3. **UFW** (revisa primer l'script; usa `LAN_IFACE` i `LAN_CIDR` de `.env`):
 
@@ -204,7 +204,7 @@ LAN_CIDR=192.0.2.10/24
 
    ```bash
    curl -fsSL https://get.docker.com | sudo sh
-   sudo usermod -aG docker deploy
+   sudo usermod -aG docker homelab-admin
    newgrp docker   # o tanca/obre sessió
    docker version && docker compose version
    ```
