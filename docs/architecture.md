@@ -122,7 +122,7 @@ Regles d'or:
 
 ## 3. Disc i RAM
 
-### NVMe 1 TB (OS + Docker + NAS)
+### NVMe ~500 GB (OS + Docker + NAS)
 
 Layout LVM recomanat (destructiu; vegeu `scripts/00-partition-nvme.sh`):
 
@@ -132,7 +132,7 @@ Layout LVM recomanat (destructiu; vegeu `scripts/00-partition-nvme.sh`):
 └─ p2  resta LVM  vg0
    ├─ lv_root    64G  ext4  /
    ├─ lv_docker 128G  ext4  /var/lib/docker
-   └─ lv_nas   ~800G  ext4  /srv/nas
+   └─ lv_nas   la resta (~275G)  ext4  /srv/nas
 ```
 
 - `/srv/homelab` (estat persistent dels contenidors) viu a `lv_root`; els

@@ -1,7 +1,7 @@
 # Homelab Raspberry Pi 5 — servidor domèstic amb enfocament de producció
 
 Base declarativa (Docker Compose + Caddy + FileBrowser + Apache/Tomcat)
-per a una Raspberry Pi 5 (8 GB RAM), SSD NVMe d'1 TB i microSD de 128 GB per a
+per a una Raspberry Pi 5 (8 GB RAM), SSD NVMe d'uns 500 GB i microSD de 128 GB per a
 backups/recuperació. Tot el programari és gratuït i open source.
 
 > **Important:** els fitxers són plantilles llestes per adaptar. Tots els valors
@@ -56,7 +56,7 @@ certificats amb normalitat.
                  Router (port forward) ── IPv4 pública / DDNS
                             │
         ┌───────────────────▼──────────────────────────────────────────┐
-        │ Raspberry Pi 5 · NVMe 1 TB · Raspberry Pi OS Lite 64-bit     │
+        │ Raspberry Pi 5 · NVMe ~500 GB · Raspberry Pi OS Lite 64-bit  │
         │                                                              │
         │  UFW + Fail2ban + SSH només claus (host)                     │
         │                                                              │
@@ -113,7 +113,7 @@ es comuniquen per nom de servei dins de les xarxes Docker. FileBrowser accedeix
 a les dades de `/srv/nas` des de la xarxa `edge`; AdGuard publica DNS només a
 `${LAN_IP}` i UFW/`DOCKER-USER` en limiten l'accés a la LAN.
 
-### Disc (NVMe 1 TB)
+### Disc (NVMe ~500 GB)
 
 Esquema recomanat amb LVM (script destructiu d'exemple a `scripts/00-partition-nvme.sh`):
 
@@ -122,7 +122,7 @@ Esquema recomanat amb LVM (script destructiu d'exemple a `scripts/00-partition-n
 | `/dev/nvme0n1p1` | 512 MB | `/boot/firmware` | firmware/boot |
 | `vg0/lv_root` | 64 GB | `/` | SO, `/opt/homelab`, `/opt/apps`, `/srv/homelab` |
 | `vg0/lv_docker` | 128 GB | `/var/lib/docker` | imatges, build cache, volums Docker |
-| `vg0/lv_nas` | ~800 GB | `/srv/nas` | dades accessibles amb FileBrowser |
+| `vg0/lv_nas` | la resta (~275 GB) | `/srv/nas` | dades accessibles amb FileBrowser |
 
 `/srv/homelab` (estat de contenidors) pot viure a `lv_root` o, si vols, moure's
 a `lv_docker`/un LV propi. La microSD de 128 GB (uns 119 GiB visibles) es munta
