@@ -7,6 +7,8 @@
 *.crt
 restic-password
 .local-secrets/
+# Llistat consolidat local de credencials per copiar al gestor (mai a Git)
+CREDENCIALS.txt
 
 # Estat, logs i dades
 logs/
