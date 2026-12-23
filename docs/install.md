@@ -438,11 +438,13 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      `captionit-postgrest:3000`, `filebrowser:8080`), DNS/TCP 53 a `LAN_IP` i
      HTTPS públics de les rutes `/files/`, `/barcodes/`, `/drawings/` sota
      `example.com` (i dominis de clients actius).
-   - Configura el canal de notificació (correu/SMTP: host, port, usuari,
-     contrasenya d'aplicació/token i destinatari; amb Gmail,
-     `smtp.gmail.com` i contrasenya d'aplicació amb 2FA) i crea una status page
-     (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la contrasenya SMTP al
-     repo.
+   - Configura el canal de notificació (Gmail SMTP; 2FA verificada activa;
+     contrasenya d'aplicació "Homelab Uptime Kuma" ja creada i guardada al
+     gestor de contrasenyes; host `smtp.gmail.com`, port `587` amb STARTTLS,
+     usuari i destinatari iguals a `ACME_EMAIL`; si la contrasenya es va
+     exposar en una captura, cal revocar-la i regenerar-ne una de nova) i crea
+     una status page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la
+     contrasenya SMTP al repo.
    - Prova el login i les actualitzacions en temps real (WebSocket) a través de
      `caddy-local`.
 

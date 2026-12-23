@@ -249,9 +249,11 @@ Tots quatre es serveixen exclusivament per `caddy-local`
   `monitoring`, `NODE_OPTIONS=--max-old-space-size=160`. `caddy-local` el
   publica a `http://uptime.homelab:8080` amb `basic_auth`. `backup.sh` l'atura
   breument (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
-  consistent. Les alertes es configuren per correu SMTP des de la UI; les
-  credencials (p. ex. contrasenya d'aplicació) queden a SQLite i al gestor de
-  contrasenyes, mai al repo.
+  consistent. Les alertes es configuren per Gmail SMTP des de la UI
+  (`smtp.gmail.com`, port `587`, STARTTLS, usuari i destinatari iguals a
+  `ACME_EMAIL`); la contrasenya d'aplicació "Homelab Uptime Kuma" ja és al
+  gestor de contrasenyes i es desa a SQLite, mai al repo. Si la contrasenya es
+  va exposar en una captura, cal revocar-la i regenerar-ne una de nova.
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`):
   `HOMEPAGE_ALLOWED_HOSTS` obligatori
   (`home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);

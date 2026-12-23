@@ -38,7 +38,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 i 8080 mai!) | UFW + router |
 | AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN a `http://adguard.homelab:8080` via `caddy-local` | `compose/adguard.yml`, `proxy/Caddyfile.local` |
 | Uptime Kuma / Homepage / CaptionIt | Només LAN via `caddy-local`, HTTP, amb `basic_auth` (CaptionIt també rate limit); **gens exposats a Internet** | `compose/monitoring.yml`, `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
-| Alertes d'Uptime Kuma | Correu per SMTP (p. ex. Gmail amb contrasenya d'aplicació); paràmetres a la UI i al gestor de contrasenyes | UI d'Uptime Kuma |
+| Alertes d'Uptime Kuma | Gmail SMTP amb 2FA verificada activa; contrasenya d'aplicació "Homelab Uptime Kuma" creada i guardada al gestor de contrasenyes; configuració prevista a la UI: `smtp.gmail.com`, port `587` (STARTTLS), usuari i destinatari iguals a `ACME_EMAIL` | UI d'Uptime Kuma |
 | CaptionIt | Només LAN (`http://captionit.homelab:8080`), mateix origen `/api` + `/sse`; `basic_auth` + `rate_limit` a `caddy-local` (fins endureix RLS) | `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
 | CGNAT / doble NAT | **Pendent de resoldre** (`192.0.2.10 -> 192.0.2.10`); vegeu `docs/architecture.md#cgnat` | Router |
@@ -187,7 +187,7 @@ queden a `templates`).
   tocar els límits.
 - Els **pics de build** (npm/Maven/Docker build) són puntuals i només passen en
   desplegar o actualitzar; no es recompila en reiniciar. Fer els builds d'un a un.
-- Les optimitzacions del **bloc 1** ja estan aplicades al repositori (límits de
+- Les optimitzacions del repositori ja estan aplicades (límits de
   logs Docker, tuning de JVM/MySQL/Spring, compressió i cache a Caddy
   i rate limit amb una imatge pròpia de Caddy) i poden
   baixar el consum real a ~3,5–4,5 GB en l'escenari de 10 usuaris. El que queda
@@ -308,7 +308,7 @@ timers de DDNS i backups (`systemd/`).
   DuckDNS són fora de Git (`.local-secrets/ddns.env` ignorat o
   `/etc/homelab/ddns.env` al servidor). Pendents de prova real a la Pi quan es
   posi en marxa el 25/12/2026.
-- **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) a tots els
+- **Optimitzacions (repo)**: límits de logs Docker (`10m` × 3) a tots els
   serveis dels mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
   `eclipse-temurin:25-jre`; flags de MySQL validats amb
   `mysqld --validate-config`; `Cache-Control` i `encode` a Caddy validats
