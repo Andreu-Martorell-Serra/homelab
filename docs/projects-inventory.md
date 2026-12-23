@@ -8,7 +8,6 @@ d'aquest repo.
 | --- | --- | --- | --- |
 | **Barcodes** | Java 25, servidor HTTP propi, web estàtica, Dockerfile multietapa, `/health` | Llest per contenidor | Servei `barcodes` a `compose/apps/barcodes.yml`, xarxa `edge`, memòria 512 MB. Domini `BARCODES_DOMAIN`. |
 | **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Dockerfile i compose de desenvolupament | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`. Cal treure `phpmyadmin` i ports publicats; `SESSION_COOKIE_SECURE=true`. Domini `DRAWINGS_DOMAIN`. |
-| **SerraSport** | Web estàtica Vite (Node 20.19+/22.12+) | Build a `dist/` | Pendent de confirmació del client: no desplegar fins que l'aprovi (perfil opt-in `serrasport` i `30-serrasport.caddy.disabled`). Si la rebutja, eliminar del homelab; si l'aprova, cal un domini propi contractat a IONOS o Hostinger (no un subdomini de `example.com`), afegir `serrasport` a `COMPOSE_PROFILES`, configurar `SERRASPORT_DOMAIN` amb aquest domini, activar el lloc `.caddy`, servir `dist/` amb `compose/apps/serrasport.yml` després de `npm ci && npm run build`. |
 | **CaptionIt** | PostgreSQL 17 + PostgREST + SSE Node + Vite | Compose de desenvolupament amb CORS i URLs `localhost` | Adaptat a `compose/apps/captionit.yml`: build de producció del frontend (`images/captionit/web.Dockerfile`, `/api` i `/sse` mateix origen), PostgreSQL/PostgREST/SSE a `captionit_backend`, CORS restringit i capçaleres CORS eliminades a Caddy, `basic_auth` a `50-captionit.caddy` com a protecció per defecte. Domini `CAPTIONIT_DOMAIN`. |
 | **AdGuard Home** | DNS + bloqueig (servei nou) | Imatge `adguard/adguardhome:v1.0.2` | `compose/adguard.yml` (perfil `monitoring`): bridge `edge`+`dns_egress`, 53 tcp/udp només a `LAN_IP`, panell només LAN via Caddy (`55-adguard.caddy`). Domini `ADGUARD_DOMAIN`. |
 | **Uptime Kuma** | Monitoratge (servei nou) | Imatge `louislam/uptime-kuma:2.5.13` | `compose/monitoring.yml` (perfil `monitoring`): SQLite a `${STATE_DIR}/uptime-kuma`, `edge`+`monitoring`, Caddy amb `basic_auth` (`65-uptime-kuma.caddy`). Domini `UPTIME_KUMA_DOMAIN`. |
@@ -20,7 +19,6 @@ d'aquest repo.
 | --- | --- | --- | --- |
 | Barcodes | `barcodes.example.com` | `barcodes:8080` | només via Caddy |
 | DRAWINGS | `drawings.example.com` | `drawings-app:8080` | només via Caddy |
-| SerraSport (si s'aprova) | domini propi contractat a IONOS o Hostinger (`SERRASPORT_DOMAIN`) | `serrasport:80` | només via Caddy |
 | CaptionIt | `captionit.example.com` | web:80 / postgrest:3000 / sse:3001 | només via Caddy (mateix origen, `basic_auth`) |
 | FileBrowser | `files.example.com` | `filebrowser:8080` | només via Caddy |
 | Homepage | `home.example.com` | `homepage:3000` | només via Caddy (`basic_auth`) |
@@ -29,8 +27,7 @@ d'aquest repo.
 | AdGuard DNS | `192.0.2.10:53` | host (Docker) | només LAN (UFW + DOCKER-USER) |
 
 Tots els hostnames anteriors pengen del domini principal (`DOMAIN`, p. ex.
-`example.com`), excepte SerraSport: si el client l'aprova, va amb un domini
-propi contractat a IONOS o Hostinger (no un subdomini de `DOMAIN`).
+`example.com`).
 
 ## Observacions tècniques dels projectes
 
@@ -47,11 +44,6 @@ propi contractat a IONOS o Hostinger (no un subdomini de `DOMAIN`).
 - **Barcodes/DRAWINGS** requereixen JDK 25 al build; els
   Dockerfiles multietapa ho resolen dins del build. Assegura't que les imatges
   base tinguin manifest arm64 (`docker buildx imagetools inspect <imatge>`).
-- **SerraSport**: si el client l'aprova, cal un domini propi contractat a IONOS
-  o Hostinger (no un subdomini de `example.com`). El README indica que el `base`
-  de Vite s'ajusta al nom del repo per GitHub Pages; per servir a l'arrel d'un
-  domini propi (`/`) revisa `vite.config.js`/`base` i passa `--base=/` si cal en
-  el build.
 - **CaptionIt**: adaptat a `compose/apps/captionit.yml`. El frontend es compila
   amb `VITE_API_URL=/api`, `VITE_SSE_URL=/sse/events` i `VITE_BROADCAST_URL=/sse`
   dins `images/captionit/web.Dockerfile`; PostgREST i SSE viuen a

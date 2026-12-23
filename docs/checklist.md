@@ -64,8 +64,7 @@
       inclou `noatime` (si no, afegir-lo a `/etc/fstab`).
 - [ ] Caddy és `homelab/caddy:local` amb el mòdul de rate limit:
       `docker compose exec caddy caddy list-modules | grep rate_limit`.
-- [ ] Si el client aprova SerraSport, cache i compressió: un asset de
-      SerraSport/CaptionIt (`/assets/...`) retorna
+- [ ] CaptionIt: cache i compressió: un asset (`/assets/...`) retorna
       `Cache-Control: public, max-age=31536000, immutable` i `Content-Encoding: gzip`
       o `zstd`; l'HTML retorna `Cache-Control: no-cache`.
 - [ ] CaptionIt: superar 120 peticions/minut des de la mateixa IP retorna `429`;
@@ -85,10 +84,6 @@
 - [ ] El certificat i la configuració de Caddy es guarden a `${STATE_DIR}/caddy`
       (inclòs al backup).
 - [ ] Caddy té el port 80 accessible des d'Internet (necessari per HTTP-01).
-- [ ] SerraSport (només si el client l'aprova): domini propi contractat a IONOS
-      o Hostinger amb `A`/`CNAME` al panell del proveïdor cap a la IP
-      pública/DDNS; certificat Let's Encrypt emès per HTTP-01. No s'activa abans
-      de l'aprovació del client.
 - [ ] Prova de renovació manual (opcional, sense esperar): revisa logs de Caddy
       i `ls -l /srv/homelab/caddy/data/caddy/certificates/`.
 

@@ -54,7 +54,7 @@ for c in homelab-caddy homelab-filebrowser; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
-for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app homelab-serrasport \
+for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app \
          homelab-captionit-db homelab-captionit-postgrest homelab-captionit-sse homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
          homelab-apache-php homelab-tomcat; do
@@ -203,7 +203,6 @@ check_cert_if_site() {
 
 check_cert_if_site "10-barcodes.caddy" "${BARCODES_DOMAIN:-}"
 check_cert_if_site "20-drawings.caddy" "${DRAWINGS_DOMAIN:-}"
-check_cert_if_site "30-serrasport.caddy" "${SERRASPORT_DOMAIN:-}"
 check_cert_if_site "40-files.caddy" "${FILES_DOMAIN:-}"
 check_cert_if_site "50-captionit.caddy" "${CAPTIONIT_DOMAIN:-}"
 check_cert_if_site "55-adguard.caddy" "${ADGUARD_DOMAIN:-}"

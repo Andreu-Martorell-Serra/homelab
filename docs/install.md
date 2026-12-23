@@ -26,9 +26,6 @@ LAN_CIDR=192.0.2.10/24
    - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
      `captionit`, `home`, `uptime`, `adguard`) → IP pública actual, o
      `CNAME` cap al teu nom DDNS.
-   - SerraSport (només si el client aprova l'app): domini propi contractat a
-     IONOS o Hostinger (no un subdomini del domini principal), amb `A`/`CNAME`
-     al panell del proveïdor cap a la IP pública/DDNS.
    - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
      `scripts/ddns-update.sh`. Sense domini propi pots fer servir el hostname
      gratuït de deSEC (`el-teu-nom.dedyn.io`) com a `DOMAIN`: el DDNS actualitza
@@ -146,8 +143,6 @@ LAN_CIDR=192.0.2.10/24
    sudo chown -R homelab-admin:homelab-admin /opt/homelab /opt/apps
    git clone https://github.com/Andreu-Martorell-Serra/Barcodes.git /opt/apps/Barcodes
    git clone https://github.com/Andreu-Martorell-Serra/DRAWINGS.git /opt/apps/DRAWINGS
-   # Només si el client aprova SerraSport (domini propi a IONOS o Hostinger):
-   git clone https://github.com/Andreu-Martorell-Serra/SerraSport.git /opt/apps/SerraSport
    git clone https://github.com/Andreu-Martorell-Serra/CaptionIt.git /opt/apps/CaptionIt
    ```
 
@@ -294,7 +289,7 @@ LAN_CIDR=192.0.2.10/24
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
    ```
 
-## Fase 5 — Projectes web: Barcodes, DRAWINGS, SerraSport (si s'aprova), CaptionIt i plantilles
+## Fase 5 — Projectes web: Barcodes, DRAWINGS, CaptionIt i plantilles
 
 Activa els perfils al `.env`: `COMPOSE_PROFILES=apps` per defecte; afegeix-hi
 `monitoring` (AdGuard, Uptime Kuma i Homepage) quan els vulguis. Les plantilles
@@ -320,36 +315,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    `phpmyadmin` en producció; si el necessites, fes-ho amb perfil temporal i
    publicat només a `127.0.0.1`.
 
-- **SerraSport** (només si el client confirma que vol l'app; perfil `serrasport`):
-
-   ```bash
-   # 1) Domini propi contractat a IONOS o Hostinger: crea-hi A/CNAME cap a la
-   #    IP pública/DDNS i posa el hostname real a SERRASPORT_DOMAIN (.env)
-   # 2) Afegeix 'serrasport' a COMPOSE_PROFILES (.env), p. ex. apps,serrasport
-   # 3) Clona i compila el projecte
-   cd /opt/apps/SerraSport && npm ci && npm run build
-   # 4) Activa el lloc de Caddy (està desactivat fins que el client aprova)
-   mv /opt/homelab/proxy/sites/30-serrasport.caddy.disabled /opt/homelab/proxy/sites/30-serrasport.caddy
-   cd /opt/homelab
-   docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile && \
-     docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
-   docker compose --profile serrasport up -d serrasport
-   curl -I https://serrasport.example   # Substitueix-ho pel valor real de SERRASPORT_DOMAIN
-   ```
-
-   El domini de SerraSport és un domini propi contractat a IONOS o Hostinger
-   (no un subdomini de `DOMAIN`); Caddy n'obté el certificat per HTTP-01 sense
-   necessitat d'API DNS, sempre que els ports 80/443 arribin a la Pi.
-
-   Si el client no l'aprova, no clonis ni despleguis SerraSport: el perfil
-   `serrasport` i el fitxer `30-serrasport.caddy.disabled` ja queden inactius
-   per defecte (Caddy no demana cap certificat per aquest domini). Si es
-   descarta definitivament, elimina'n la configuració del homelab.
-
-   El contenidor munta `${APPS_DIR}/SerraSport/dist` en només lectura. Cada
-   vegada que canviïs el projecte, `npm run build` i `docker compose restart serrasport`.
-
-4. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`):
+3. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`):
 
    ```bash
    cd /opt/homelab
@@ -370,7 +336,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    - Prova el stream SSE més de 2 minuts (`curl -N -u ... https://captionit.example.com/sse/events`)
      i comprova `/sse/health` i `/api/templates` (sense capçaleres CORS).
 
-5. **Plantilla Apache + PHP** (per a un client/projecte PHP):
+4. **Plantilla Apache + PHP** (per a un client/projecte PHP):
 
    ```bash
    # Copia la carpeta del projecte a sites/template o munta'n una de pròpia
@@ -381,7 +347,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    `proxy/sites/80-apache-template.caddy`, posa el domini, valida i recarrega
    Caddy (com a `docs/new-client-domain.md`).
 
-6. **Plantilla Tomcat** (WAR Java):
+5. **Plantilla Tomcat** (WAR Java):
 
    ```bash
    cp /ruta/app.war /opt/homelab/tomcat/webapps/app.war
@@ -429,9 +395,8 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
    - Crea els monitors: HTTP interns (`barcodes:8080/health`, `drawings-app:8080`,
      `captionit-web:80`, `captionit-sse:3001/health`,
-     `captionit-postgrest:3000`, `filebrowser:8080`; afegeix `serrasport:80`
-     només si el client aprova l'app), DNS/TCP 53 a `LAN_IP` i HTTPS públics de
-     cada domini.
+     `captionit-postgrest:3000`, `filebrowser:8080`), DNS/TCP 53 a `LAN_IP` i
+     HTTPS públics de cada domini.
    - Configura el canal de notificació (correu/SMTP: host, port, usuari,
      contrasenya d'aplicació/token i destinatari; amb Gmail,
      `smtp.gmail.com` i contrasenya d'aplicació amb 2FA) i crea una status page

@@ -9,14 +9,12 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > als llocs marcats amb `CHANGE_ME` o `example.com`.
 
 > **Estat:** els serveis del pla estan implementats al repositori
-> (Barcodes, DRAWINGS, SerraSport —pendent de confirmació del client—,
-> CaptionIt, AdGuard Home, Uptime Kuma, Homepage i NAS). El que falta és posar
-> dominis/DNS, secrets reals, comptes, maquinari i activar perfils al servidor: tot el que
-> queda pendent (tasques prèvies, proves a la Pi i optimitzacions) és a
-> [`PENDENTS.md`](PENDENTS.md).
-> **SerraSport no s'ha de desplegar fins que el client confirmi que vol l'app**;
-> si l'aprova, es publicarà amb un domini propi contractat a IONOS o Hostinger
-> (no un subdomini del domini principal); si la rebutja, s'eliminarà del homelab.
+> (Barcodes, DRAWINGS, CaptionIt, AdGuard Home, Uptime Kuma, Homepage i NAS).
+> El maquinari ja està complet (Pi 5 8 GB, font 27 W, caixa amb refrigeració
+> activa, SSD ~500 GB i HAT M.2 compatible), pendent de posar-lo en marxa el
+> 25/12/2026. El que falta és posar dominis/DNS, secrets reals, comptes i
+> activar perfils al servidor: tot el que queda pendent (tasques prèvies, proves
+> a la Pi i optimitzacions) és a [`PENDENTS.md`](PENDENTS.md).
 
 ## 0. Assumpcions i valors a inserir
 
@@ -27,10 +25,9 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | IP local de la Pi | `192.0.2.10` (reserva DHCP al router) | Router / `LAN_CIDR` |
 | Interfície LAN | `end0` (Pi 5; comprova-ho amb `ip -br link`) | `.env` (`LAN_IFACE`) |
 | Xarxa local | `192.0.2.10/24` | `.env` (`LAN_CIDR`) |
-| Domini propi | `example.com` (subdominis per servei; SerraSport a part, si s'aprova) | `.env` (`DOMAIN`, `*_DOMAIN`) |
+| Domini propi | `example.com` (subdominis per servei) | `.env` (`DOMAIN`, `*_DOMAIN`) |
 | DDNS gratuït | deSEC (`*.dedyn.io`) i/o DuckDNS (`*.duckdns.org`); a deSEC pot ser el `DOMAIN` base amb subdominis `CNAME` | `.env` + `scripts/ddns-update.sh` |
 | Dominis de clients | DNS del client apuntant (A/CNAME) a la IP pública / DDNS | `proxy/sites/` + `scripts/add-client-domain.sh` |
-| Domini de SerraSport (si s'aprova) | Domini propi contractat a IONOS o Hostinger, amb DNS cap a la IP pública/DDNS | Panell IONOS/Hostinger + `.env` (`SERRASPORT_DOMAIN`) |
 | Proxy invers | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/` |
 | Emmagatzematge de fitxers | `/srv/nas`, accessible amb FileBrowser només per HTTPS darrere Caddy | `compose/filebrowser.yml` |
 | Usuari servei | UID/GID `1000` (host `homelab-admin`; FileBrowser) | `.env` (`PUID`, `PGID`) |
@@ -65,7 +62,6 @@ certificats amb normalitat.
         │  │ caddy  (ports 80/443; també connectat a "egress")      │  │
         │  │  ├─ barcodes.example.com  → barcodes:8080             │  │
         │  │  ├─ drawings.example.com  → drawings-app:8080         │  │
-        │  │  ├─ serrasport.example  → serrasport:80 (si s'aprova) │  │
         │  │  ├─ captionit.example.com → web / PostgREST / SSE     │  │
         │  │  ├─ files.example.com     → filebrowser:8080          │  │
         │  │  ├─ home.example.com      → homepage:3000 (auth)      │  │
@@ -136,8 +132,8 @@ swapfile de 4 GB al NVMe (`/swapfile`, prioritat 10), implementat a
 
 Els valors són **límits** (`mem_limit`) i **consum real estimat**; el consum
 normal és inferior als límits. Tots els serveis del pla ja estan implementats
-al compose i s'activen amb els perfils `apps` i `monitoring` (i `serrasport`
-a part, només si el client aprova l'app; les plantilles queden a `templates`).
+al compose i s'activen amb els perfils `apps` i `monitoring` (les plantilles
+queden a `templates`).
 
 | Component | Estat | `mem_limit` | Consum real ~0 trànsit |
 | --- | --- | --- | --- |
@@ -147,7 +143,6 @@ a part, només si el client aprova l'app; les plantilles queden a `templates`).
 | Barcodes (Java) | ara | 512 MB | 250–400 MB |
 | DRAWINGS app | ara | 768 MB | 300–450 MB |
 | DRAWINGS MySQL | ara | 1 GB | 350–550 MB |
-| SerraSport | pendent de confirmació del client | 256 MB | 10–25 MB |
 | CaptionIt web | implementat | 128 MB | 10–25 MB |
 | CaptionIt PostgREST | implementat | 128 MB | 15–30 MB |
 | CaptionIt SSE | implementat | 256 MB | 40–80 MB |
@@ -158,11 +153,11 @@ a part, només si el client aprova l'app; les plantilles queden a `templates`).
 | docker-socket-proxy | implementat | 64 MB | 10–20 MB |
 | Plantilles Apache/PHP i Tomcat | opcional | 256 MB + 768 MB | no engegar amb la resta |
 
-**Totals orientatius (amb SerraSport si el client l'aprova):**
+**Totals orientatius:**
 
 | Escenari | RAM |
 | --- | --- |
-| Límits totals (incl. SO ~0,7 GB) | ~5,7–6,1 GB |
+| Límits totals (incl. SO ~0,7 GB) | ~5,4–5,9 GB |
 | Consum real amb **0 trànsit** | ~1,8–3,1 GB (típic ~2,5 GB) |
 | Consum real amb **poc trànsit** | ~2,6–4,4 GB (típic ~3,6 GB) |
 | Consum real amb **10 usuaris simultanis per app** | ~3,7–5,9 GB (típic ~4,5–5 GB) |
@@ -191,7 +186,6 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 | --- | --- | --- |
 | `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` (llest) |
 | `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` (llest) |
-| `SerraSport` | Web estàtica Vite | Pendent de confirmació del client; desplegar només si l'aprova, amb un domini propi de IONOS o Hostinger. Si la rebutja, eliminar-la del homelab. |
 | `CaptionIt` | PostgreSQL 17 + PostgREST + SSE Node + frontend Vite (build de producció) | `compose/apps/captionit.yml` + `50-captionit.caddy` (mateix origen `/api` i `/sse`, `basic_auth` a Caddy) |
 | AdGuard Home | DNS/bloqueig LAN (servei nou) | `compose/adguard.yml` + `55-adguard.caddy` (53 LAN + panell només LAN) |
 | Uptime Kuma | Monitoratge i alertes (servei nou) | `compose/monitoring.yml` + `65-uptime-kuma.caddy` |
@@ -210,7 +204,6 @@ homelab/
 │   ├── apps/                     # Un fitxer per projecte/client
 │   │   ├── barcodes.yml
 │   │   ├── drawings.yml
-│   │   ├── serrasport.yml
 │   │   └── captionit.yml
 │   └── templates/                # Plantilles per nous projectes
 │       ├── apache-php.yml
@@ -279,18 +272,17 @@ timers de DDNS i backups (`systemd/`).
 - `docker compose config --quiet` amb `.env.example` (perfils `apps` i tots
   els perfils actius): OK.
 - `caddy validate` amb la imatge pròpia `homelab/caddy:local` (Caddy 2.10.2 +
-  `caddy-ratelimit`, `images/caddy/Dockerfile`) i els 7 llocs actius (amb
-  `30-serrasport.caddy.disabled` pendent del client): `Valid configuration`;
-  `caddy list-modules` inclou `http.handlers.rate_limit`.
+  `caddy-ratelimit`, `images/caddy/Dockerfile`) i els 7 llocs actius:
+  `Valid configuration`; `caddy list-modules` inclou `http.handlers.rate_limit`.
   Prova de fum amb el `Caddyfile` de prova: `429 Too Many Requests` en superar
   el límit, `encode zstd gzip` comprimeix HTML/JSON i respecta les respostes
   que ja arriben comprimides (no les recomprimeix).
-- **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) als 16 serveis
-  dels 10 mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
+- **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) a tots els
+  serveis dels mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
   `eclipse-temurin:25-jre`; flags de MySQL validats amb
   `mysqld --validate-config`; `Cache-Control` i `encode` a Caddy validats
-  (SerraSport/CaptionIt: `/assets/*` immutable i HTML `no-cache`; CaptionIt
-  sense `encode` a `/sse/*`); script
+  (CaptionIt: `/assets/*` immutable i HTML `no-cache`, sense `encode` a
+  `/sse/*`); script
   `apply-host-tuning.sh` validat amb `bash -n` (zram, swapfile NVMe, sysctl,
   journald i fstrim); YAML de Homepage validat i nota de refresc verificada al
   codi de v2.10.0.
@@ -325,10 +317,6 @@ timers de DDNS i backups (`systemd/`).
   `private_ranges`).
 - **Uptime Kuma** 2.5.13: arrenca en mode assistent amb SQLite a
   `${STATE_DIR}/uptime-kuma` (volum local NVMe), `read_only` i healthcheck OK.
-- **SerraSport** (prova temporal, no desplegada; pendent de confirmació del
-  client; si s'aprova, amb domini propi contractat a IONOS o Hostinger):
-  `npm ci && npm run build` provat en una còpia temporal; `dist/` amb
-  rutes `/assets/...` (base `/`) servit correctament per l'Apache endurit.
 - **Apache endurit**: `mod_headers` carregat condicionalment i configuració
   muntada com a `zz-homelab.conf` (després de `security.conf`) perquè
   `ServerTokens Prod` i les capçaleres `Cache-Control` tinguin efecte.

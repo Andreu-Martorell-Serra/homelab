@@ -14,11 +14,6 @@
         description: Aplicació de dibuix tècnic
         server: homelab
         container: homelab-drawings-app
-    - SerraSport:
-        href: "https://{{HOMEPAGE_VAR_SERRASPORT_DOMAIN}}"
-        description: Pendent de confirmació del client
-        server: homelab
-        container: homelab-serrasport
     - CaptionIt:
         href: "https://{{HOMEPAGE_VAR_CAPTIONIT_DOMAIN}}"
         description: Joc de CaptionIt (basic auth)

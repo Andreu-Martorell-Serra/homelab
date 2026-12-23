@@ -8,9 +8,7 @@ certificat Let's Encrypt i aïllament respecte de la resta.
 - El client (o tu) ha creat el registre DNS del seu domini:
   - `A @ <IP pública>` i opcionalment `A www <IP pública>`, o
   - `CNAME www <el-teu-ddns>` / `A` cap a la IP pública.
-- Els dominis de clients es gestionen al panell del proveïdor corresponent; per
-  a SerraSport (només si el client aprova l'app) cal un domini propi contractat
-  a IONOS o Hostinger, no un subdomini del teu domini principal.
+- Els dominis de clients es gestionen al panell del proveïdor corresponent.
 - El domini apunta a la IP pública correcta: `dig +short client.com` ha de
   retornar la teva IP pública. Cal esperar la propagació del TTL.
 - Els ports 80/443 del router ja arriben a Caddy (fase 4).
