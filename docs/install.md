@@ -20,14 +20,19 @@ DOMAIN=example.com
 
 ## Fase 0 — Preparació prèvia (router, DNS, SSH)
 
-1. **Reserva DHCP** al router: `192.0.2.10` → MAC de la interfície Ethernet de
-   la Pi 5 (pendent: cal la MAC real de la Pi el 25/12/2026; o configura IP
-   estàtica a l'host).
-2. **Port forwarding** al router: només `80/tcp`, `443/tcp`, `443/udp` cap a
-   `192.0.2.10`. No reenviïs SSH, DNS, 8080, bases de dades ni altres serveis.
-   Atenció: la xarxa actual té **doble NAT** (`192.0.2.10 -> 192.0.2.10`).
-   Cal fer el reenviament als dos routers o, millor, posar el router de l'ISP en
-   mode bridge.
+1. **Reserva DHCP** al TP-Link Archer AX10 (`192.0.2.10`): `192.0.2.10` →
+   MAC de la interfície Ethernet de la Pi 5 (pendent: cal la MAC real de la Pi
+   el 25/12/2026; o configura IP estàtica a l'host).
+2. **Port forwarding** (doble forwarding: Movistar HGU → TP-Link Archer AX10 →
+   Pi):
+   - El Movistar HGU (`192.0.2.10`, WAN `203.0.113.81`, PPPoE, sense CGNAT)
+     ja té actives `Caddy-80` (`80/TCP` → `192.0.2.10`) i `Caddy-443`
+     (`443/TCP+UDP` → `192.0.2.10`), on `192.0.2.10` és la WAN de l'AX10.
+   - Queda pendent a l'AX10 (`192.0.2.10`, WAN `192.0.2.10`, LAN
+     `192.0.2.10/24`): reenviar només `80/tcp`, `443/tcp` i `443/udp` cap a
+     `192.0.2.10`. No reenviïs SSH, DNS, 8080, bases de dades ni altres
+     serveis. Recomanat fixar `192.0.2.10` a l'HGU (reserva DHCP o WAN
+     estàtica a l'AX10).
 3. **DNS**:
    - El domini públic és `example.com` (DuckDNS, gratuït). No hi ha
      subdominis: només s'exposen les rutes `/files/`, `/barcodes/` i `/drawings/`
@@ -45,11 +50,10 @@ DOMAIN=example.com
      `/etc/hosts`; vegeu la Fase 5b).
 4. **Claus SSH**: al teu PC, `ssh-keygen -t ed25519 -C "homelab"` i copia la
    clau pública a la Pi (`~/.ssh/authorized_keys` de l'usuari `homelab-admin`).
-5. Comprova que l'IP pública que veu Internet coincideix amb la WAN del router
-   que connecta a l'ISP: `curl -4 https://ifconfig.me/ip` des de dins la LAN.
-   Si tens doble NAT, mira la WAN del router exterior. Si és diferent de la IP
-   pública i és `100.64.0.0/10` o privada, tens CGNAT (vegeu
-   `docs/architecture.md#cgnat`).
+5. Comprova que l'IP pública que veu Internet coincideix amb la WAN del
+   Movistar HGU (`192.0.2.10`): `curl -4 https://ifconfig.me/ip` des de dins
+   la LAN. Si no coincideix, o la WAN és `100.64.0.0/10` o privada, tens CGNAT
+   (vegeu `docs/architecture.md#cgnat`).
 
 ## Fase 1 — NVMe, SO i microSD de backups
 
@@ -279,8 +283,9 @@ DOMAIN=example.com
    (`images/caddy/Dockerfile`: Caddy 2.10.2 + `caddy-ratelimit` amb `xcaddy`),
    que pot trigar uns minuts a la Pi i necessita Internet. Hauries de veure
    l'obtenció del certificat de `DOMAIN`. Cal que el registre DNS de DuckDNS ja
-   apunti a la IP pública i que els ports 80/443 arribin a la Pi (recorda el
-   doble NAT pendent).
+   apunti a la IP pública i que els ports 80/443 arribin a la Pi (el Movistar
+   HGU ja reenvia cap a l'AX10; queda pendent el forwarding de l'AX10 cap a la
+   Pi `192.0.2.10`).
 
 2. Comprovacions:
 

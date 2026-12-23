@@ -74,14 +74,21 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 
 ### CGNAT / IPv4 dinàmica
 
-- **IPv4 pública (objectiu)**: port forward al router de 80/tcp, 443/tcp i
-  443/udp cap a la IP fixa de la Pi (`192.0.2.10`). Si la IPv4 és dinàmica,
-  el timer DDNS manté `example.com` apuntant-hi.
-- **Doble NAT (situació actual, pendent)**: la xarxa domèstica té
-  `192.0.2.10 -> 192.0.2.10`; el port forwarding s'ha de fer als dos routers
-  o, millor, posar el router de l'ISP en mode bridge. La WAN del router exterior
-  és la que ha de coincidir amb la IP pública; si és `100.64.0.0/10` o privada,
-  hi ha CGNAT a més.
+- **Topologia actual (doble NAT resolt amb doble forwarding):** Movistar HGU
+  GPT-2742GX4X5v6 (`192.0.2.10`) amb WAN pública `203.0.113.81` (PPPoE, sense
+  CGNAT) → TP-Link Archer AX10 / AX1500 (`192.0.2.10`, WAN `192.0.2.10`) →
+  Raspberry Pi 5 (`192.0.2.10`, xarxa `192.0.2.10/24`).
+- **Port forwarding:** a l'HGU ja hi ha actives `Caddy-80` (`80/TCP` →
+  `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`). Queda
+  pendent, quan la Pi sigui física, la reserva DHCP de `192.0.2.10` a l'AX10
+  i reenviar-hi `80/tcp`, `443/tcp` i `443/udp` cap a `192.0.2.10`.
+  Recomanat: reservar `192.0.2.10` a l'HGU (o WAN estàtica a l'AX10) perquè
+  les regles no es trenquin si canvia la IP WAN de l'AX10.
+- **IPv4 dinàmica:** si la IPv4 pública canvia, el timer DDNS manté
+  `example.com` apuntant-hi.
+- **CGNAT:** no aplica ara mateix; la WAN de l'HGU coincideix amb la IP
+  pública. Si algun dia l'ISP hi posa CGNAT (WAN `100.64.0.0/10` o privada),
+  caldrà demanar IP pública/bridge o passar a les alternatives següents.
 - **CGNAT amb IPv6 pública** (alternativa futura): publica `AAAA` al DDNS i obre
   només IPv6 al router; Let's Encrypt pot validar per IPv6 si el port 80 hi és
   accessible. Si no hi ha IPv6 entrant, caldrà túnel.
