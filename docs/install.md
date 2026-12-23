@@ -15,6 +15,9 @@ LAN_CIDR=192.0.2.10/24
 DOMAIN=example.com
 ```
 
+> **Runbook del dia 25/12/2026:** [`pla-25-12.md`](pla-25-12.md), amb l'ordre
+> exacte i les comandes SSH per posar la Pi en marxa.
+
 ## Fase 0 — Preparació prèvia (router, DNS, SSH)
 
 1. **Reserva DHCP** al router: `192.0.2.10` → MAC de la interfície Ethernet de
