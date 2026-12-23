@@ -50,7 +50,7 @@ else
 fi
 
 # Contenidors
-for c in homelab-caddy homelab-filebrowser; do
+for c in homelab-caddy homelab-caddy-local homelab-filebrowser; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
@@ -104,14 +104,19 @@ if ufw status 2>/dev/null | grep -q "Status: active"; then
     else
         warn "No s'han trobat regles UFW de 53 LAN (executa scripts/apply-ufw.sh)"
     fi
+    if ufw status 2>/dev/null | grep -qE '8080/tcp.*ALLOW'; then
+        ok "UFW permet 8080/tcp (només LAN)"
+    else
+        warn "No s'ha trobat regla UFW de 8080 LAN (executa scripts/apply-ufw.sh)"
+    fi
 else
     fail "UFW no actiu o no accessible (sudo)"
 fi
 
-# DOCKER-USER (AdGuard 53 només LAN)
+# DOCKER-USER (AdGuard 53 i caddy-local 8080 només LAN)
 if command -v iptables >/dev/null 2>&1; then
     if iptables -C DOCKER-USER -j HOMELAB-DOCKER-USER 2>/dev/null; then
-        ok "Regles DOCKER-USER actives (53 només LAN)"
+        ok "Regles DOCKER-USER actives (53 i 8080 només LAN)"
     else
         warn "Regles DOCKER-USER no actives (executa scripts/apply-docker-user.sh)"
     fi
@@ -171,6 +176,21 @@ if [[ "$(docker inspect -f '{{.State.Running}}' homelab-caddy 2>/dev/null || ech
 else
     warn "Caddy no corrent; s'omet validació i TLS"
 fi
+if [[ "$(docker inspect -f '{{.State.Running}}' homelab-caddy-local 2>/dev/null || echo false)" == "true" ]]; then
+    if compose exec -T caddy-local caddy validate --config /etc/caddy/Caddyfile.local >/dev/null 2>&1; then
+        ok "Caddyfile.local vàlid"
+    else
+        fail "Caddyfile.local invàlid"
+    fi
+    local_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "http://${LAN_IP}:8080/" 2>/dev/null || true)"
+    if [[ -n "$LAN_IP" && "$local_code" == "404" ]]; then
+        ok "caddy-local escolta a ${LAN_IP}:8080"
+    else
+        warn "No s'ha pogut comprovar caddy-local a ${LAN_IP:-?}:8080 (HTTP ${local_code:-?})"
+    fi
+else
+    warn "caddy-local no corrent; s'omet validació"
+fi
 
 check_cert() {
     local d="$1"
@@ -192,22 +212,16 @@ check_cert() {
     fi
 }
 
+# Un únic certificat per al domini públic (DOMAIN) si el lloc 00-homelab.caddy
+# és actiu. Els dominis de clients (.caddy) es poden comprovar amb check_cert.
 check_cert_if_site() {
     local site="$1"
     local d="$2"
-    # Només es comprova el certificat dels llocs Caddy actius (.caddy); els
-    # .disabled/.example no els demana Caddy.
     [[ -f "${HOMELAB_DIR}/proxy/sites/${site}" ]] || return 0
     check_cert "$d"
 }
 
-check_cert_if_site "10-barcodes.caddy" "${BARCODES_DOMAIN:-}"
-check_cert_if_site "20-drawings.caddy" "${DRAWINGS_DOMAIN:-}"
-check_cert_if_site "40-files.caddy" "${FILES_DOMAIN:-}"
-check_cert_if_site "50-captionit.caddy" "${CAPTIONIT_DOMAIN:-}"
-check_cert_if_site "55-adguard.caddy" "${ADGUARD_DOMAIN:-}"
-check_cert_if_site "65-uptime-kuma.caddy" "${UPTIME_KUMA_DOMAIN:-}"
-check_cert_if_site "70-homepage.caddy" "${HOMEPAGE_DOMAIN:-}"
+check_cert_if_site "00-homelab.caddy" "${DOMAIN:-}"
 
 # Backup restic
 if mountpoint -q "$BACKUP_MOUNT" && command -v restic >/dev/null 2>&1 && [[ -f "${RESTIC_PASSWORD_FILE:-/etc/homelab/restic-password}" ]]; then

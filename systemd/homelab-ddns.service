@@ -1,5 +1,5 @@
 [Unit]
-Description=Update deSEC/DuckDNS dynamic DNS records
+Description=Actualitza la IP pública a DuckDNS
 Wants=network-online.target
 After=network-online.target
 

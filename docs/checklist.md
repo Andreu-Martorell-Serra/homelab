@@ -15,10 +15,10 @@
 ## Seguretat de l'host
 
 - [ ] `sudo ufw status verbose`: incoming `deny`; només 22/tcp des de LAN
-      (o limit), 80/tcp, 443/tcp, 443/udp; 53/tcp+53/udp **només** des de
-      `LAN_CIDR`.
+      (o limit), 80/tcp, 443/tcp, 443/udp; 53/tcp+53/udp i 8080/tcp **només**
+      des de `LAN_CIDR`.
 - [ ] `sudo iptables -S DOCKER-USER` mostra la cadena `HOMELAB-DOCKER-USER`
-      (53 només des de `LAN_CIDR` per `LAN_IFACE`) i
+      (53 i 8080 només des de `LAN_CIDR` per `LAN_IFACE`) i
       `systemctl is-enabled homelab-firewall.service` està actiu.
 - [ ] Ports oberts a Internet des de fora (escàner extern o `nmap -Pn <IP>` des
       d'una xarxa externa): només 80 i 443. 22, 53, 3306, 8080, 8083,
@@ -29,11 +29,12 @@
 - [ ] `sudo fail2ban-client status` llista `sshd` i `caddy-auth`; `status sshd`
       i `status caddy-auth` funcionen.
 - [ ] `sudo fail2ban-client -t` sense errors; `sudo fail2ban-regex /var/log/caddy/access.log /etc/fail2ban/filter.d/caddy-auth.conf`
-      reconeix línies 401/403 de `/api/login`.
-- [ ] `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` OK.
-- [ ] Cap servei excepte Caddy (80/443) i AdGuard (53 a `LAN_IP`) té ports
-      publicats: `docker compose ps` i `ss -lntp`; el 3000 d'AdGuard no es
-      publica mai.
+      reconeix línies 401/403 de `/files/api/login`.
+- [ ] `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile` OK
+      i `docker compose exec caddy-local caddy validate --config /etc/caddy/Caddyfile.local` OK.
+- [ ] Cap servei excepte el Caddy públic (80/443), `caddy-local` (8080 a
+      `LAN_IP`) i AdGuard (53 a `LAN_IP`) té ports publicats:
+      `docker compose ps` i `ss -lntp`; el 3000 d'AdGuard no es publica mai.
 - [ ] Els contenidors tenen `cap_drop`, `no-new-privileges`, límits i, si
       escau, `read_only` (revisa `docker inspect`).
 - [ ] `.env` és `root:docker` 640, `/etc/homelab/*` i el repo restic tenen
@@ -46,8 +47,9 @@
 - [ ] Límit de logs Docker actiu a tots els serveis:
       `docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Options}}' $(docker ps -q)`
       mostra `map[max-file:3 max-size:10m]` (o `max-file:3`/`max-size:10m`).
-- [ ] `/var/log/caddy/access.log` creix i rota (fitxers `access-*.log.gz`,
-      límit ~50 MiB × 10).
+- [ ] `/var/log/caddy/access.log` (Caddy públic) creix i rota (fitxers
+      `access-*.log.gz`, límit ~50 MiB × 10); `local-access.log`
+      (caddy-local) també creix i rota (20 MiB × 5).
 - [ ] `journalctl -u homelab-backup -u homelab-ddns` mostra execucions correctes.
 - [ ] `sudo journalctl -u docker --since today` sense errors de disc/xarxa.
 - [ ] Alertes/avisos revisats: espai de disc, temperatura (`vcgencmd measure_temp`),
@@ -67,18 +69,23 @@
 - [ ] CaptionIt: cache i compressió: un asset (`/assets/...`) retorna
       `Cache-Control: public, max-age=31536000, immutable` i `Content-Encoding: gzip`
       o `zstd`; l'HTML retorna `Cache-Control: no-cache`.
-- [ ] CaptionIt: superar 120 peticions/minut des de la mateixa IP retorna `429`;
-      `/sse/*` **no** retorna `Content-Encoding` (stream SSE sense comprimir).
+- [ ] CaptionIt (només LAN, `http://captionit.homelab:8080`): superar 120
+      peticions/minut des de la mateixa IP retorna `429`; `/sse/*` **no** retorna
+      `Content-Encoding` (stream SSE sense comprimir).
 - [ ] Després d'un build, `docker builder prune` i `docker image prune` (o
       `docker system df` per revisar l'espai).
 
 ## TLS i renovació
 
-- [ ] Per a cada domini actiu:
+- [ ] Per al domini públic (`DOMAIN`, p. ex. `example.com`) i
+      cada domini de client actiu:
       `echo | openssl s_client -servername DOMINI -connect 127.0.0.1:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates`
       (des del mateix servidor, evita dependre de DNS/hairpin NAT) mostra
       emissor Let's Encrypt i més de 30 dies de validesa.
 - [ ] `curl -I http://DOMINI` retorna redirecció 308/301 a HTTPS.
+- [ ] `https://DOMINI/` i qualsevol ruta no llistada retornen **404**; només
+      responen 200/302/401 `/files/`, `/barcodes/` i `/drawings/` (i els
+      dominis de clients actius).
 - [ ] `docker compose logs caddy | grep -iE 'obtain|renew|certificate'` mostra
       emissió/renovació correcta.
 - [ ] El certificat i la configuració de Caddy es guarden a `${STATE_DIR}/caddy`
@@ -109,38 +116,59 @@
 
 - [ ] `general` i `clients` existeixen sota `/srv/nas` i FileBrowser hi pot
       llegir i escriure amb permisos `PUID:PGID` coherents.
-- [ ] `https://files.example.com` carrega amb certificat vàlid, redirigeix
-      HTTP→HTTPS, demana login i no permet signup.
+- [ ] `https://example.com/files/` carrega amb certificat vàlid,
+      redirigeix HTTP→HTTPS, demana login i no permet signup;
+      `https://example.com/files` redirigeix 308 a `/files/`.
 - [ ] Contrasenya admin de FileBrowser forta i guardada al gestor de
       contrasenyes.
 
+## Rutes públiques (domini únic)
+
+- [ ] `https://example.com/barcodes/` carrega l'aplicació, els
+      recursos estàtics i les crides `/barcodes/api/*` funcionen.
+- [ ] `https://example.com/drawings/` redirigeix al login, el login
+      funciona i les operacions de desar/carregar dibuixos arriben a
+      `/drawings/drawings/*` (prefix públic + ruta interna de DRAWINGS).
+- [ ] `https://example.com/`, `/files`, `/barcodes` i `/drawings`
+      (els tres últims redirigeixen a la forma amb `/`) i qualsevol altra ruta
+      com `/adguard/`, `/uptime/`, `/home/`, `/captionit/`, `/api/` retornen 404.
+- [ ] Els panells locals (`http://adguard.homelab:8080`,
+      `http://uptime.homelab:8080`, `http://home.homelab:8080`,
+      `http://captionit.homelab:8080`) només responen des de `LAN_CIDR`; el
+      port 8080 no és accessible des d'Internet.
+
 ## Serveis nous (AdGuard, Uptime Kuma, Homepage i CaptionIt)
 
-- [ ] **AdGuard**: `https://adguard.example.com` només respon des de la LAN
-      (des d'una IP pública ha de donar 404); `dig @192.0.2.10 example.com`
-      resol i un domini de la llista de bloqueig retorna bloqueig; el panell no
-      és accessible per `http://LAN_IP:3000`; el DHCP del router apunta a
-      `LAN_IP`; `dig @<IP pública> example.com` **no** respon.
+- [ ] **AdGuard**: `http://adguard.homelab:8080` (només LAN, resolt a
+      `LAN_IP`) obre el panell; des d'Internet no hi ha cap ruta (404 al domini
+      públic); `dig @192.0.2.10 example.com` resol i un domini
+      de la llista de bloqueig retorna bloqueig; el panell no és accessible per
+      `http://LAN_IP:3000`; el DHCP del router apunta a `LAN_IP`;
+      `dig @<IP pública> example.com` **no** respon.
 - [ ] AdGuard té upstreams/bootstrap alternatius i l'host pot resoldre DNS si
       AdGuard cau; retenció del query log limitada (24–72 h).
-- [ ] **Uptime Kuma**: `https://uptime.example.com` demana `basic_auth` de
-      Caddy, el login i les actualitzacions en temps real funcionen, hi ha
-      monitors dels serveis (intervals de 60 s i retenció curta) i el canal de
-      notificació per correu (SMTP) provat, i la status page existeix (slug a
-      `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`).
-- [ ] **Homepage**: `https://home.example.com` demana `basic_auth`; es veuen
-      tots els serveis i els widgets d'AdGuard/FileBrowser/Uptime Kuma carreguen
-      (a v2.10.0 aquests widgets no auto-refresquen periòdicament: actualitzen
-      en carregar o recuperar el focus); l'estat dels contenidors surt pel
-      `docker-socket-proxy` (prova que `/images/json` retorna 403);
-      `HOMEPAGE_ALLOWED_HOSTS` inclou el domini.
-- [ ] **CaptionIt**: `https://captionit.example.com` demana `basic_auth`;
-      `/api/templates` retorna JSON sense `Access-Control-Allow-Origin`;
+- [ ] **Uptime Kuma**: `http://uptime.homelab:8080` (només LAN) demana
+      `basic_auth` de `caddy-local`, el login i les actualitzacions en temps real
+      funcionen, hi ha monitors dels serveis (intervals de 60 s i retenció
+      curta) i el canal de notificació per correu (SMTP) provat, i la status
+      page existeix (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). Des d'Internet no
+      és accessible.
+- [ ] **Homepage**: `http://home.homelab:8080` (només LAN) demana
+      `basic_auth`; es veuen tots els serveis (enllaços públics
+      `https://example.com/{files,barcodes,drawings}/` i enllaços
+      locals `*.homelab:8080`) i els widgets d'AdGuard/FileBrowser/Uptime Kuma
+      carreguen (a v2.10.0 aquests widgets no auto-refresquen periòdicament:
+      actualitzen en carregar o recuperar el focus); l'estat dels contenidors surt
+      pel `docker-socket-proxy` (prova que `/images/json` retorna 403);
+      `HOMEPAGE_ALLOWED_HOSTS` inclou `home.homelab:8080`.
+- [ ] **CaptionIt**: `http://captionit.homelab:8080` (només LAN) demana
+      `basic_auth`; `/api/templates` retorna JSON sense `Access-Control-Allow-Origin`;
       `/sse/health` retorna `{"status":"ok"}`; un stream `/sse/events` aguanta
       més de 2 minuts i no porta `Content-Encoding`; un cos > 256 KB retorna 413;
       superar 120 peticions/minut per IP retorna 429; el joc funciona amb 2
       navegadors. Els endpoints `/broadcast`, `/answers` i `/votes` **no** són
-      accessibles sense el `basic_auth` (no treure'l fins endureix RLS/endpoints).
+      accessibles sense el `basic_auth` (no treure'l fins endureix RLS/endpoints);
+      des d'Internet no és accessible.
 - [ ] **CaptionIt DB**: `captionit-db` només és a `captionit_backend` (mai a
       `edge`); `pg_dumpall` del backup es pot restaurar en un volum nou; els
       scripts `initdb` no es re-executen amb el volum ple.

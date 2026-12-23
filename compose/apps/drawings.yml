@@ -44,7 +44,8 @@ services:
   drawings-app:
     build:
       context: ${APPS_DIR}/DRAWINGS
-      dockerfile: Dockerfile
+      # Imatge pròpia que adapta les rutes JS al prefix públic /drawings.
+      dockerfile: ${HOMELAB_DIR}/images/drawings/Dockerfile
     image: homelab/drawings:local
     container_name: homelab-drawings-app
     profiles: ["apps"]
@@ -64,7 +65,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://drawings-mysql:3306/drawingsdb
       SPRING_DATASOURCE_USERNAME: drawings
       SPRING_DATASOURCE_PASSWORD: ${DRAWINGS_DB_PASSWORD:?Set DRAWINGS_DB_PASSWORD in .env}
-      # Darrere Caddy (TLS): cookies només HTTPS i respectar X-Forwarded-*
+      # Darrere Caddy (TLS i prefix /drawings): cookies només HTTPS i respectar
+      # X-Forwarded-* (inclòs X-Forwarded-Prefix per generar enllaços /drawings).
       SESSION_COOKIE_SECURE: "true"
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       # Tuning Spring Boot/Tomcat per a poc trànsit (1.5 CPU / 768 MB)

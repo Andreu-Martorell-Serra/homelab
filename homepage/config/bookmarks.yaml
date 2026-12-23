@@ -1,7 +1,5 @@
 # Enllaços externs útils (sense secrets).
 - Serveis externs:
-    - DNS:
-        - abbr: DS
-          href: https://desec.io/
+    - DuckDNS:
         - abbr: DD
           href: https://www.duckdns.org/

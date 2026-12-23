@@ -8,8 +8,15 @@
 - Sortida per defecte: `allow`.
 - `22/tcp` només des de `LAN_CIDR` per la interfície `LAN_IFACE` (posa
   `SSH_ALLOW_WAN=1` al `.env` si necessites SSH extern, millor amb `ufw limit`).
-- `80/tcp`, `443/tcp`, `443/udp` oberts (Caddy).
+- `80/tcp`, `443/tcp`, `443/udp` oberts (Caddy públic).
 - `53/tcp` i `53/udp` només des de `LAN_CIDR` per `LAN_IFACE` (AdGuard Home).
+- `8080/tcp` només des de `LAN_CIDR` per `LAN_IFACE` (panells de `caddy-local`).
+
+## Ports LAN via caddy-local
+
+`caddy-local` publica `8080/tcp` només a `LAN_IP` per als panells
+`*.homelab:8080` (AdGuard Home, Uptime Kuma, Homepage i CaptionIt). Aquests
+panells **no** són al Caddy públic ni al domini DuckDNS.
 
 ## Caveat: Docker i iptables
 
@@ -17,27 +24,31 @@ Docker afegeix les seves pròpies regles a la cadena `DOCKER`/`DOCKER-USER` per
 publicar els ports declarats a `ports:`. Aquest trànsit pot **saltar-se UFW**.
 Per això:
 
-1. Només Caddy publica `80/443` a totes les interfícies.
-2. **AdGuard** publica `53/tcp` i `53/udp` només a `LAN_IP` (mai 3000), però
-   igualment cal filtrar a `DOCKER-USER` perquè un accés desde WAN a `LAN_IP`
-   (si el router reenviés 53, cosa que no s'ha de fer) no passaria per UFW.
-3. Tots els altres serveis són a xarxes Docker internes. El panell web d'AdGuard
-   (3000), Uptime Kuma (3001), Homepage (3000) i CaptionIt (3000/3001/5432) no
-   es publiquen mai.
+1. Només el Caddy públic publica `80/443` a totes les interfícies.
+2. **`caddy-local`** publica `8080/tcp` només a `LAN_IP`.
+3. **AdGuard** publica `53/tcp` i `53/udp` només a `LAN_IP` (mai 3000).
+   Igualment cal filtrar a `DOCKER-USER` perquè un accés des de WAN a `LAN_IP`
+   (si el router reenviés 53 o 8080, cosa que no s'ha de fer) no passaria per
+   UFW.
+4. Tots els altres serveis són a xarxes Docker internes. El panell web
+   d'AdGuard (3000), Uptime Kuma (3001), Homepage (3000) i CaptionIt
+   (3000/3001/5432) no es publiquen mai.
 
-## Regles `DOCKER-USER` del homelab (obligatòries amb AdGuard bridge)
+## Regles `DOCKER-USER` del homelab (obligatòries amb AdGuard i caddy-local)
 
 `scripts/apply-docker-user.sh` crea la cadena `HOMELAB-DOCKER-USER` i la
 enganxa a dalt de tot de `DOCKER-USER`:
 
-- Permet `53/tcp` i `53/udp` des de `LAN_CIDR` per `LAN_IFACE` (retorna a
-  Docker perquè faci el DNAT cap al contenidor).
-- Descarta `53/tcp` i `53/udp` que arribin per `LAN_IFACE` de qualsevol altra
-  origen (p. ex. trànsit reenviat des de WAN).
+- Permet `53/tcp`, `53/udp` i `8080/tcp` des de `LAN_CIDR` per `LAN_IFACE`
+  (retorna a Docker perquè faci el DNAT cap al contenidor).
+- Descarta `53/tcp`, `53/udp` i `8080/tcp` que arribin per `LAN_IFACE` de
+  qualsevol altre origen (inclòs el trànsit reenviat des de WAN pel router, que
+  entra per la mateixa interfície LAN de la Pi). Els bridges Docker no es veuen
+  afectats.
 - Permet la resta (retorna) per no afectar altres ports publicats (Caddy).
 
 `apply-ufw.sh` l'executa automàticament si Docker ja ha creat `DOCKER-USER`.
-Perquè es reaplici a cada arrencada (les regles iptables no són persistents),
+Perquè es reapliqui a cada arrencada (les regles iptables no són persistents),
 copia i habilita el servei systemd:
 
 ```bash
@@ -53,8 +64,9 @@ sudo iptables -S DOCKER-USER
 sudo iptables -S HOMELAB-DOCKER-USER
 # Des d'un client LAN (ha de resoldre):
 nslookup example.com 192.0.2.10
-# Des de fora de la LAN / WAN (53/tcp i 53/udp NO han de respondre):
+# Des de fora de la LAN / WAN (53/tcp, 53/udp i 8080/tcp NO han de respondre):
 nc -zv -w 3 <IP_PUBLICA> 53
+nc -zv -w 3 <IP_PUBLICA> 8080
 ```
 
 Notes:
@@ -65,7 +77,7 @@ Notes:
   regla equivalent o no publicar-lo.
 - Alternativa coneguda: projecte OSS `ufw-docker` (chaifeng/ufw-docker), que
   gestiona aquesta integració automàticament; aquí no es fa servir perquè
-  només cal una excepció molt concreta (53 LAN).
+  només cal una excepció molt concreta (53 i 8080 LAN).
 - El router **no** ha de reenviar mai 53, 3000, 3001, 5432, 8080, etc. des de
   WAN; només 80/tcp, 443/tcp i 443/udp.
 - Després de tocar regles: `sudo ufw reload` (si escau) i comprova amb

@@ -1,8 +1,12 @@
+x-caddy-build: &caddy-build
+  context: ${HOMELAB_DIR}/images/caddy
+
 services:
+  # Caddy públic: només 80/443 al router i només tres rutes del domini
+  # (/files/, /barcodes/, /drawings/). Vegeu proxy/sites/00-homelab.caddy.
   caddy:
     # Imatge propi: Caddy 2.10.2 + mòdul rate_limit (images/caddy/Dockerfile).
-    build:
-      context: ${HOMELAB_DIR}/images/caddy
+    build: *caddy-build
     image: homelab/caddy:local
     container_name: homelab-caddy
     restart: unless-stopped
@@ -11,8 +15,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    # Únics ports publicats a l'host (a més de 53 LAN d'AdGuard). El router
-    # només reenvia 80/443/443udp.
+    # Únics ports publicats a l'host (a més de 53 i 8080 només LAN d'AdGuard i
+    # caddy-local). El router només reenvia 80/443/443udp.
     ports:
       - "80:80"
       - "443:443"
@@ -28,19 +32,7 @@ services:
       - ${CADDY_LOG_DIR}:/var/log/caddy
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
-      BARCODES_DOMAIN: ${BARCODES_DOMAIN:?Set BARCODES_DOMAIN in .env}
-      DRAWINGS_DOMAIN: ${DRAWINGS_DOMAIN:?Set DRAWINGS_DOMAIN in .env}
-      CAPTIONIT_DOMAIN: ${CAPTIONIT_DOMAIN:?Set CAPTIONIT_DOMAIN in .env}
-      FILES_DOMAIN: ${FILES_DOMAIN:?Set FILES_DOMAIN in .env}
-      HOMEPAGE_DOMAIN: ${HOMEPAGE_DOMAIN:?Set HOMEPAGE_DOMAIN in .env}
-      UPTIME_KUMA_DOMAIN: ${UPTIME_KUMA_DOMAIN:?Set UPTIME_KUMA_DOMAIN in .env}
-      ADGUARD_DOMAIN: ${ADGUARD_DOMAIN:?Set ADGUARD_DOMAIN in .env}
-      CAPTIONIT_BASIC_AUTH_USER: ${CAPTIONIT_BASIC_AUTH_USER:?Set CAPTIONIT_BASIC_AUTH_USER in .env}
-      CAPTIONIT_BASIC_AUTH_HASH: ${CAPTIONIT_BASIC_AUTH_HASH:?Set CAPTIONIT_BASIC_AUTH_HASH in .env}
-      HOMEPAGE_BASIC_AUTH_USER: ${HOMEPAGE_BASIC_AUTH_USER:?Set HOMEPAGE_BASIC_AUTH_USER in .env}
-      HOMEPAGE_BASIC_AUTH_HASH: ${HOMEPAGE_BASIC_AUTH_HASH:?Set HOMEPAGE_BASIC_AUTH_HASH in .env}
-      UPTIME_KUMA_BASIC_AUTH_USER: ${UPTIME_KUMA_BASIC_AUTH_USER:?Set UPTIME_KUMA_BASIC_AUTH_USER in .env}
-      UPTIME_KUMA_BASIC_AUTH_HASH: ${UPTIME_KUMA_BASIC_AUTH_HASH:?Set UPTIME_KUMA_BASIC_AUTH_HASH in .env}
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
     cap_drop:
       - ALL
     cap_add:
@@ -51,6 +43,52 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Caddy local: AdGuard Home, Uptime Kuma, Homepage i CaptionIt només a la
+  # LAN. Escolta exclusivament a LAN_IP:8080 (HTTP, sense ACME ni egress) i no
+  # comparteix cap ruta amb el domini públic. Vegeu proxy/Caddyfile.local.
+  caddy-local:
+    build: *caddy-build
+    image: homelab/caddy:local
+    container_name: homelab-caddy-local
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${LAN_IP:?Set LAN_IP in .env}:8080:8080"
+    networks:
+      - edge
+    volumes:
+      - ${HOMELAB_DIR}/proxy/Caddyfile.local:/etc/caddy/Caddyfile.local:ro
+      - ${STATE_DIR}/caddy-local/data:/data
+      - ${STATE_DIR}/caddy-local/config:/config
+      - ${CADDY_LOG_DIR}:/var/log/caddy
+    environment:
+      CAPTIONIT_BASIC_AUTH_USER: ${CAPTIONIT_BASIC_AUTH_USER:?Set CAPTIONIT_BASIC_AUTH_USER in .env}
+      CAPTIONIT_BASIC_AUTH_HASH: ${CAPTIONIT_BASIC_AUTH_HASH:?Set CAPTIONIT_BASIC_AUTH_HASH in .env}
+      HOMEPAGE_BASIC_AUTH_USER: ${HOMEPAGE_BASIC_AUTH_USER:?Set HOMEPAGE_BASIC_AUTH_USER in .env}
+      HOMEPAGE_BASIC_AUTH_HASH: ${HOMEPAGE_BASIC_AUTH_HASH:?Set HOMEPAGE_BASIC_AUTH_HASH in .env}
+      UPTIME_KUMA_BASIC_AUTH_USER: ${UPTIME_KUMA_BASIC_AUTH_USER:?Set UPTIME_KUMA_BASIC_AUTH_USER in .env}
+      UPTIME_KUMA_BASIC_AUTH_HASH: ${UPTIME_KUMA_BASIC_AUTH_HASH:?Set UPTIME_KUMA_BASIC_AUTH_HASH in .env}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    cpus: 0.5
     pids_limit: 256
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]

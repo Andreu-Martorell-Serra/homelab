@@ -1,0 +1,56 @@
+# Domini únic del homelab: només tres rutes públiques.
+#
+#   https://{$DOMAIN}/files/     -> FileBrowser (baseURL /files)
+#   https://{$DOMAIN}/barcodes/  -> Barcodes (imatge amb rutes /barcodes)
+#   https://{$DOMAIN}/drawings/  -> DRAWINGS (imatge amb prefix /drawings)
+#
+# La resta de rutes del domini retornen 404. AdGuard Home, Uptime Kuma,
+# Homepage i CaptionIt NO es publiquen aquí: viuen a proxy/Caddyfile.local
+# (caddy-local, només LAN_IP:8080).
+# Els dominis de clients (si n'hi ha) es continuen afegint com a fitxers
+# independents a proxy/sites/60-client-*.caddy.
+
+{$DOMAIN} {
+	import security_headers
+	import log_common
+
+	header X-Robots-Tag "noindex, nofollow"
+
+	# --- FileBrowser ---
+	# settings.json té baseURL=/files, així que el frontend genera els enllaços
+	# i les crides API sota /files/. Caddy en treu el prefix abans del proxy.
+	redir /files /files/ 308
+	handle_path /files/* {
+		reverse_proxy filebrowser:8080 {
+			header_up X-Real-IP {remote_host}
+			# Desactiva buffering per a descàrregues/streams grans
+			flush_interval -1
+		}
+	}
+
+	# --- Barcodes ---
+	# La imatge pròpia (images/barcodes/Dockerfile) reescriu els seus recursos
+	# estàtics i les crides /api/* perquè visquin sota /barcodes/.
+	redir /barcodes /barcodes/ 308
+	handle_path /barcodes/* {
+		encode zstd gzip
+		reverse_proxy barcodes:8080
+	}
+
+	# --- DRAWINGS ---
+	# La imatge pròpia (images/drawings/Dockerfile) adapta els enllaços JS.
+	# X-Forwarded-Prefix fa que Thymeleaf i Spring generin els enllaços amb
+	# el prefix públic /drawings (el context intern continua sent l'arrel).
+	redir /drawings /drawings/ 308
+	handle_path /drawings/* {
+		encode zstd gzip
+		reverse_proxy drawings-app:8080 {
+			header_up X-Forwarded-Prefix /drawings
+		}
+	}
+
+	# Qualsevol altra ruta del domini: no s'exposa res més.
+	handle {
+		respond "Not Found" 404
+	}
+}

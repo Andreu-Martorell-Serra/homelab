@@ -99,9 +99,9 @@ services:
       PGRST_JWT_SECRET: ${CAPTIONIT_JWT_SECRET:?Set CAPTIONIT_JWT_SECRET in .env}
       PGRST_SERVER_HOST: 0.0.0.0
       PGRST_SERVER_PORT: "3000"
-      # Mateix origen a través de Caddy; res de CORS obert. Caddy elimina les
-      # capçaleres CORS que puguin venir de l'upstream.
-      PGRST_SERVER_CORS_ALLOWED_ORIGINS: https://${CAPTIONIT_DOMAIN:?Set CAPTIONIT_DOMAIN in .env}
+      # Mateix origen a través de caddy-local (només LAN); res de CORS obert.
+      # Caddy elimina les capçaleres CORS que puguin venir de l'upstream.
+      PGRST_SERVER_CORS_ALLOWED_ORIGINS: http://captionit.homelab:8080
       PGRST_LOG_LEVEL: error
       TZ: ${TZ:-Europe/Madrid}
     cap_drop:
@@ -120,8 +120,8 @@ services:
   captionit-sse:
     # Servei SSE del repo font (backend/sse-service). El codi original envia
     # capçaleres CORS wildcard i té endpoints d'escriptura sense autenticació:
-    # Caddy elimina les capçaleres CORS i tota la web queda protegida amb
-    # basic auth (vegeu proxy/sites/50-captionit.caddy i docs/backup-restore.md).
+    # caddy-local elimina les capçaleres CORS i tota la web queda protegida amb
+    # basic auth, només a la LAN (vegeu proxy/Caddyfile.local i docs/backup-restore.md).
     build:
       context: ${APPS_DIR}/CaptionIt/backend/sse-service
       dockerfile: Dockerfile

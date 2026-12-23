@@ -1,28 +1,31 @@
-# Serveis a Homepage. Les URLs públiques surten de {{HOMEPAGE_VAR_*_DOMAIN}}
-# (definides a .env) i els widgets interns parlen directament amb els
-# contenidors per la xarxa 'edge'/'socket_proxy'.
+# Serveis a Homepage. Les URLs públiques surten de {{HOMEPAGE_VAR_DOMAIN}}
+# (DOMAIN a .env) i dels tres únics prefixos públics: /files/, /barcodes/ i
+# /drawings/. Els panells locals (AdGuard, Uptime Kuma, Homepage i CaptionIt)
+# només existeixen a caddy-local (http://*.homelab:8080, només LAN).
+# Els widgets interns parlen directament amb els contenidors per la xarxa
+# 'edge'/'socket_proxy', sense passar per Caddy.
 # server/container enllacen amb la integració Docker de docker.yaml.
 
 - Aplicacions:
     - Barcodes:
-        href: "https://{{HOMEPAGE_VAR_BARCODES_DOMAIN}}"
+        href: "https://{{HOMEPAGE_VAR_DOMAIN}}/barcodes/"
         description: Generació i lectura de codis de barres
         server: homelab
         container: homelab-barcodes
     - DRAWINGS:
-        href: "https://{{HOMEPAGE_VAR_DRAWINGS_DOMAIN}}"
+        href: "https://{{HOMEPAGE_VAR_DOMAIN}}/drawings/"
         description: Aplicació de dibuix tècnic
         server: homelab
         container: homelab-drawings-app
     - CaptionIt:
-        href: "https://{{HOMEPAGE_VAR_CAPTIONIT_DOMAIN}}"
-        description: Joc de CaptionIt (basic auth)
+        href: "http://captionit.homelab:8080/"
+        description: Joc de CaptionIt (només LAN, basic auth)
         server: homelab
         container: homelab-captionit-web
 
 - Fitxers i xarxa:
     - FileBrowser:
-        href: "https://{{HOMEPAGE_VAR_FILES_DOMAIN}}"
+        href: "https://{{HOMEPAGE_VAR_DOMAIN}}/files/"
         description: Accés web al NAS
         server: homelab
         container: homelab-filebrowser
@@ -32,7 +35,7 @@
           username: "{{HOMEPAGE_VAR_FILEBROWSER_USER}}"
           password: "{{HOMEPAGE_VAR_FILEBROWSER_PASSWORD}}"
     - AdGuard Home:
-        href: "https://{{HOMEPAGE_VAR_ADGUARD_DOMAIN}}"
+        href: "http://adguard.homelab:8080/"
         description: DNS i bloqueig de publicitat (només LAN)
         server: homelab
         container: homelab-adguard
@@ -43,8 +46,8 @@
           password: "{{HOMEPAGE_VAR_ADGUARD_PASSWORD}}"
 - Monitoratge:
     - Uptime Kuma:
-        href: "https://{{HOMEPAGE_VAR_UPTIME_KUMA_DOMAIN}}"
-        description: Estat dels serveis i alertes
+        href: "http://uptime.homelab:8080/"
+        description: Estat dels serveis i alertes (només LAN)
         server: homelab
         container: homelab-uptime-kuma
         widget:
@@ -52,7 +55,7 @@
           url: http://uptime-kuma:3001
           slug: "{{HOMEPAGE_VAR_UPTIME_KUMA_SLUG}}"
     - Homepage:
-        href: "https://{{HOMEPAGE_VAR_HOMEPAGE_DOMAIN}}"
+        href: "http://home.homelab:8080/"
         description: Aquest panell
         server: homelab
         container: homelab-homepage

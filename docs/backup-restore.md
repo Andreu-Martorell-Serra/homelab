@@ -10,8 +10,8 @@
     restic és xifrat).
   - `/etc/homelab`, `/etc/ssh/sshd_config.d`, `/etc/ufw`, `/etc/fail2ban`,
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
-  - `/srv/homelab` (estat persistent: Caddy data/certs, FileBrowser
-    db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
+  - `/srv/homelab` (estat persistent: Caddy data/certs, caddy-local
+    data/config, FileBrowser db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
     Homepage YAML, estat de CaptionIt). Els directoris de dades crues de MySQL
     (`drawings/mysql`) i PostgreSQL (`captionit/postgres`) s'exclouen perquè la
     còpia consistent és el dump SQL.
@@ -180,8 +180,8 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
    Els scripts `initdb` de CaptionIt només s'executen amb el volum buit; no es
    tornen a executar en restaurar el dump.)
 
-6. Verifica FileBrowser, AdGuard, Uptime Kuma, Homepage, Caddy (certs
-   restaurats) i DDNS; activa els timers i el servei de firewall:
+6. Verifica FileBrowser, AdGuard, Uptime Kuma, Homepage, Caddy públic i
+   `caddy-local` (certs restaurats) i DDNS; activa els timers i el servei de firewall:
 
    ```bash
    sudo cp /opt/homelab/systemd/homelab-*.service /opt/homelab/systemd/homelab-*.timer /etc/systemd/system/

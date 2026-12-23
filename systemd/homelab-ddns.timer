@@ -1,5 +1,5 @@
 [Unit]
-Description=Periodic DDNS update (deSEC/DuckDNS)
+Description=Actualització periòdica de la IP a DuckDNS
 
 [Timer]
 OnBootSec=2min

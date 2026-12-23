@@ -12,29 +12,34 @@ APPS=/opt/apps
 PI_IP=192.0.2.10
 LAN_IFACE=end0
 LAN_CIDR=192.0.2.10/24
+DOMAIN=example.com
 ```
 
 ## Fase 0 — Preparació prèvia (router, DNS, SSH)
 
 1. **Reserva DHCP** al router: `192.0.2.10` → MAC de la interfície Ethernet de
-   la Pi 5 (o configura IP estàtica a l'host).
+   la Pi 5 (pendent: cal la MAC real de la Pi el 25/12/2026; o configura IP
+   estàtica a l'host).
 2. **Port forwarding** al router: només `80/tcp`, `443/tcp`, `443/udp` cap a
-   `192.0.2.10`. No reenviïs SSH, DNS, bases de dades ni altres serveis.
-   Si tens **doble NAT** (router de l'ISP + router propi), fes el reenviament
-   als dos routers o, millor, posa el router de l'ISP en mode bridge.
+   `192.0.2.10`. No reenviïs SSH, DNS, 8080, bases de dades ni altres serveis.
+   Atenció: la xarxa actual té **doble NAT** (`192.0.2.10 -> 192.0.2.10`).
+   Cal fer el reenviament als dos routers o, millor, posar el router de l'ISP en
+   mode bridge.
 3. **DNS**:
-   - Domini propi: `A` dels subdominis (`barcodes`, `drawings`, `files`,
-     `captionit`, `home`, `uptime`, `adguard`) → IP pública actual, o
-     `CNAME` cap al teu nom DDNS.
-   - deSEC/DuckDNS: crea el hostname i anota el token; l'actualitzarà
-     `scripts/ddns-update.sh`. Sense domini propi pots fer servir el hostname
-     gratuït de deSEC (`el-teu-nom.dedyn.io`) com a `DOMAIN`: el DDNS actualitza
-     l'`A` d'aquest hostname i els subdominis (`barcodes`, `drawings`, ...) hi
-     apunten amb `CNAME` (individuals o wildcard `*`); Caddy els valida per
-     HTTP-01 igualment.
+   - El domini públic és `example.com` (DuckDNS, gratuït). No hi ha
+     subdominis: només s'exposen les rutes `/files/`, `/barcodes/` i `/drawings/`
+     sota aquest domini.
+   - El token de DuckDNS es desa **només** a `/etc/homelab/ddns.env` (`chmod
+     600`) o, en preparació local, a `.local-secrets/ddns.env` (ignorat per
+     Git). Mai a `.env` ni a fitxers versionats. `scripts/ddns-update.sh` i el
+     timer `homelab-ddns.timer` actualitzen l'`A` del domini.
    - Clients: que apuntin el seu domini a la IP pública/DDNS (vegeu
      `docs/new-client-domain.md`).
    - **Mai** no reenviïs el port 53 al router: AdGuard només escolta a la LAN.
+   - Per als panells locals caldrà que `adguard.homelab`, `uptime.homelab`,
+     `home.homelab` i `captionit.homelab` resolguin a `192.0.2.10` a la xarxa
+     local (es pot fer amb reescriptures DNS a AdGuard Home, al router o a
+     `/etc/hosts`; vegeu la Fase 5b).
 4. **Claus SSH**: al teu PC, `ssh-keygen -t ed25519 -C "homelab"` i copia la
    clau pública a la Pi (`~/.ssh/authorized_keys` de l'usuari `homelab-admin`).
 5. Comprova que l'IP pública que veu Internet coincideix amb la WAN del router
@@ -135,7 +140,7 @@ LAN_CIDR=192.0.2.10/24
 ## Fase 2 — Seguretat de l'host (SSH, UFW, Fail2ban)
 
 1. Copia el repo a `/opt/homelab` i els projectes a `/opt/apps` (git clone o
-   rsync; no copiïs `.env` de Windows).
+   rsync; no copiïs `.env` de Windows ni `.local-secrets/`).
 
    ```bash
    sudo mkdir -p /opt/homelab /opt/apps
@@ -164,18 +169,19 @@ LAN_CIDR=192.0.2.10/24
    sudo cp /opt/homelab/.env.example /opt/homelab/.env
    sudo chown root:docker /opt/homelab/.env
    sudo chmod 640 /opt/homelab/.env
-   sudo nano /opt/homelab/.env          # posa els TEUS valors (LAN_IFACE, LAN_CIDR, LAN_IP...)
+   sudo nano /opt/homelab/.env          # posa els TEUS valors (LAN_IFACE, LAN_CIDR, LAN_IP, DOMAIN...)
    sudo bash /opt/homelab/scripts/apply-ufw.sh
    sudo ufw status verbose
    ```
 
    Resultat esperat: entrada per defecte `deny`, sortida `allow`; 22/tcp només
    des de LAN (o `limit` si necessites SSH extern), 80/tcp i 443/tcp/443udp
-   oberts, i 53/tcp+53/udp només des de LAN.
+   oberts, i 53/tcp+53/udp i 8080/tcp només des de LAN.
 
    `apply-ufw.sh` també aplica la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh`)
-   que limita el 53 publicat per AdGuard a `LAN_CIDR` per `LAN_IFACE`. Perquè
-   es reapliqui a cada arrencada (Docker la buida en reiniciar-se):
+   que limita el 53 d'AdGuard i el 8080 de `caddy-local` a `LAN_CIDR` per
+   `LAN_IFACE`. Perquè es reapliqui a cada arrencada (Docker la buida en
+   reiniciar-se):
 
    ```bash
    sudo cp /opt/homelab/systemd/homelab-firewall.service /etc/systemd/system/
@@ -191,9 +197,10 @@ LAN_CIDR=192.0.2.10/24
    sudo install -m 644 /opt/homelab/security/fail2ban/filter.d/caddy-auth.conf /etc/fail2ban/filter.d/caddy-auth.conf
    sudo install -m 644 /opt/homelab/security/fail2ban/action.d/docker-user.conf /etc/fail2ban/action.d/docker-user.conf
    # Ajusta ignoreip/LAN_CIDR a jail.local
-   # Crea el log buit de Caddy perquè la jail caddy-auth tingui logpath des del primer moment
+   # Crea els logs buits de Caddy perquè les jails tinguin logpath des del primer moment
    sudo install -d -m 755 /var/log/caddy
-   sudo touch /var/log/caddy/access.log && sudo chmod 644 /var/log/caddy/access.log
+   sudo touch /var/log/caddy/access.log /var/log/caddy/local-access.log
+   sudo chmod 644 /var/log/caddy/access.log /var/log/caddy/local-access.log
    sudo fail2ban-client -t && sudo systemctl enable --now fail2ban
    sudo fail2ban-client status sshd
    ```
@@ -223,28 +230,33 @@ LAN_CIDR=192.0.2.10/24
 
    Valors obligatoris: `HOMELAB_DIR=/opt/homelab`, `APPS_DIR=/opt/apps`,
    `STATE_DIR=/srv/homelab`, `NAS_DATA_DIR=/srv/nas`, `PUID`/`PGID` (1000),
-   `TZ`, `LAN_CIDR`, `LAN_IFACE`, `LAN_IP`, `ACME_EMAIL`, `DOMAIN`, `*_DOMAIN`,
+   `TZ`, `LAN_CIDR`, `LAN_IFACE`, `LAN_IP`, `ACME_EMAIL`, `DOMAIN`,
    `CADDY_LOG_DIR=/var/log/caddy`, contrasenyes úniques de MySQL, PostgreSQL de
    CaptionIt, JWT de CaptionIt i FileBrowser. Genera contrasenyes amb
    `openssl rand -base64 32 | tr -d '/+='`; per a `CAPTIONIT_DB_PASSWORD` fes
    servir `openssl rand -hex 32` (URL-safe) i per als hashes `basic_auth` de
-   Caddy (`CAPTIONIT/HOMEPAGE/UPTIME_KUMA_BASIC_AUTH_HASH`) genera'ls amb
-   `docker run --rm caddy:2.10.2 caddy hash-password` i posa'ls **entre
+   `caddy-local` (`CAPTIONIT/HOMEPAGE/UPTIME_KUMA_BASIC_AUTH_HASH`) genera'ls
+   amb `docker run --rm caddy:2.10.2 caddy hash-password` i posa'ls **entre
    cometes simples** (`'$2a$14$...'`) perquè Compose no interpoli els `$`.
    `COMPOSE_PROFILES` per defecte és `apps`; afegeix-hi `monitoring` per
-   activar AdGuard, Uptime Kuma i Homepage.
+   activar AdGuard, Uptime Kuma i Homepage. **No posis cap token DDNS a `.env`.**
 
-3. **Bootstrap de directoris i permisos**:
+3. **Token DuckDNS** (fora del repo i de `.env`): crea `/etc/homelab/ddns.env`
+   amb `DUCKDNS_DOMAINS=amartorells`, `DUCKDNS_TOKEN=<token real>` i
+   `PUBLIC_IP_URL=https://api.ipify.org`, permisos `600` (vegeu Fase 7).
+
+4. **Bootstrap de directoris i permisos**:
 
    ```bash
    sudo bash /opt/homelab/scripts/bootstrap-host.sh
    ```
 
    Crea `/srv/homelab/*`, `/srv/nas/{general,clients}`, logs de Caddy,
-   copia `settings.json` de FileBrowser si no existeix, ajusta propietaris a
-   `PUID:PGID` i dona permisos d'execució als scripts (necessari per a systemd).
+   copia `settings.json` de FileBrowser (amb `baseURL: /files`) si no existeix,
+   ajusta propietaris a `PUID:PGID` i dona permisos d'execució als scripts
+   (necessari per a systemd).
 
-4. Comprova la configuració Compose sense aixecar res:
+5. Comprova la configuració Compose sense aixecar res:
 
    ```bash
    cd /opt/homelab && docker compose config --quiet && echo OK
@@ -252,34 +264,37 @@ LAN_CIDR=192.0.2.10/24
 
 ## Fase 4 — Proxy invers Caddy + TLS
 
-1. Aixeca només Caddy (el perfil `apps` vindrà després):
+1. Aixeca només els Caddy (el perfil `apps` vindrà després):
 
    ```bash
    cd /opt/homelab
-   docker compose up -d caddy
+   docker compose up -d --build caddy caddy-local
    docker compose logs -f caddy
    ```
 
    El primer `up` construeix la imatge pròpia `homelab/caddy:local`
    (`images/caddy/Dockerfile`: Caddy 2.10.2 + `caddy-ratelimit` amb `xcaddy`),
    que pot trigar uns minuts a la Pi i necessita Internet. Hauries de veure
-   l'obtenció de certificats per als dominis actius. Cal que els registres DNS
-   ja apuntin a la IP pública i que els ports 80/443 arribin a la Pi.
+   l'obtenció del certificat de `DOMAIN`. Cal que el registre DNS de DuckDNS ja
+   apunti a la IP pública i que els ports 80/443 arribin a la Pi (recorda el
+   doble NAT pendent).
 
 2. Comprovacions:
 
    ```bash
-   curl -I http://barcodes.example.com          # 308 -> https
-   curl -Iv https://barcodes.example.com         # certificat Let's Encrypt vàlid
+   curl -I http://example.com          # 308/301 -> https
+   curl -Iv https://example.com        # certificat Let's Encrypt vàlid
    docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
+   docker compose exec caddy-local caddy validate --config /etc/caddy/Caddyfile.local
    ```
 
-   Si els backends encara no estan aixecats donarà 502, però el certificat i el
-   handshake TLS han de funcionar. Revisa logs:
+   Si els backends encara no estan aixecats donarà 502 a les rutes públiques,
+   però el certificat i el handshake TLS han de funcionar; la resta de rutes
+   han de retornar 404. Revisa logs:
 
    ```bash
    tail -n 50 /var/log/caddy/access.log
-   docker compose logs caddy | tail -n 50
+   docker compose logs caddy caddy-local | tail -n 50
    ```
 
 3. **Reload després de canvis**:
@@ -287,6 +302,8 @@ LAN_CIDR=192.0.2.10/24
    ```bash
    docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile && \
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+   docker compose exec caddy-local caddy validate --config /etc/caddy/Caddyfile.local && \
+   docker compose exec caddy-local caddy reload --config /etc/caddy/Caddyfile.local
    ```
 
 ## Fase 5 — Projectes web: Barcodes, DRAWINGS, CaptionIt i plantilles
@@ -295,33 +312,45 @@ Activa els perfils al `.env`: `COMPOSE_PROFILES=apps` per defecte; afegeix-hi
 `monitoring` (AdGuard, Uptime Kuma i Homepage) quan els vulguis. Les plantilles
 Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
 
-1. **Barcodes** (Java 25, contenidor propi):
+1. **Barcodes** (Java 25, contenidor propi, prefix públic `/barcodes`):
 
    ```bash
    cd /opt/homelab && docker compose up -d --build barcodes
-   curl -fsS https://barcodes.example.com/health
+   curl -fsS https://example.com/barcodes/health
+   curl -I https://example.com/barcodes/
    ```
 
-2. **DRAWINGS** (Spring Boot + MySQL 8.4):
+   La imatge es construeix amb `images/barcodes/Dockerfile` des de
+   `/opt/apps/Barcodes`; adapta `index.html` i `app.js` al prefix `/barcodes` i
+   falla si els patrons esperats canvien. Revisa que els recursos estàtics i les
+   crides `/barcodes/api/*` funcionin des del navegador.
+
+2. **DRAWINGS** (Spring Boot + MySQL 8.4, prefix públic `/drawings`):
 
    ```bash
    docker compose up -d --build drawings-mysql drawings-app
    docker compose ps
-   curl -I https://drawings.example.com
+   curl -I https://example.com/drawings/
    ```
+
+   La imatge es construeix amb `images/drawings/Dockerfile` des de
+   `/opt/apps/DRAWINGS`; adapta els tres literals JS de `/drawings` i Caddy
+   envia `X-Forwarded-Prefix: /drawings` perquè Thymeleaf/Spring generin la
+   resta d'enllaços amb el prefix. Després del login és normal veure rutes com
+   `/drawings/drawings/editor`.
 
    La BD només és a `drawings_backend`; no té ports publicats. Els secrets surten
    de `.env` (`DRAWINGS_DB_PASSWORD`, `DRAWINGS_ROOT_PASSWORD`). No despleguis
    `phpmyadmin` en producció; si el necessites, fes-ho amb perfil temporal i
    publicat només a `127.0.0.1`.
 
-3. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`):
+3. **CaptionIt** (PostgreSQL + PostgREST + SSE + web, perfil `apps`, només LAN):
 
    ```bash
    cd /opt/homelab
    docker compose --profile apps up -d --build captionit-db captionit-postgrest captionit-sse captionit-web
    docker compose ps
-   curl -I https://captionit.example.com           # 401 (basic_auth) -> amb credencials, 200
+   curl -I http://captionit.homelab:8080/           # 401 (basic_auth) -> amb credencials, 200
    ```
 
    - El build del frontend el fa `images/captionit/web.Dockerfile` (Node 22 →
@@ -329,12 +358,15 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      `VITE_BROADCAST_URL=/sse`; no cal compilar res a mà.
    - `captionit-db` només és a `captionit_backend`; els scripts `initdb` de la
      imatge s'executen amb el volum buit (`${STATE_DIR}/captionit/postgres`).
-   - Caddy (`50-captionit.caddy`) serveix web, `/api/*` (PostgREST) i `/sse/*`
-     (SSE amb `flush_interval -1`) al mateix domini, amb `basic_auth` a tot el
-     lloc. **No treguis el `basic_auth`** fins que s'endureixin els rols/RLS i
-     els endpoints `/broadcast`, `/answers` i `/votes` del SSE.
-   - Prova el stream SSE més de 2 minuts (`curl -N -u ... https://captionit.example.com/sse/events`)
-     i comprova `/sse/health` i `/api/templates` (sense capçaleres CORS).
+   - `caddy-local` (`proxy/Caddyfile.local`, site `http://captionit.homelab:8080`,
+     només LAN) serveix web, `/api/*` (PostgREST) i `/sse/*` (SSE amb
+     `flush_interval -1`) al mateix origen, amb `basic_auth` a tot el lloc i
+     `rate_limit` de 120 peticions/minut. **No treguis el `basic_auth`** fins que
+     s'endureixin els rols/RLS i els endpoints `/broadcast`, `/answers` i
+     `/votes` del SSE.
+   - Prova el stream SSE més de 2 minuts
+     (`curl -N -u ... http://captionit.homelab:8080/sse/events`) i comprova
+     `/sse/health` i `/api/templates` (sense capçaleres CORS).
 
 4. **Plantilla Apache + PHP** (per a un client/projecte PHP):
 
@@ -359,7 +391,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    `compose/apps/<client>.yml`, canvia noms, xarxa i upstream; no reutilitzis el
    mateix contenidor entre clients.
 
-## Fase 5b — AdGuard Home, Uptime Kuma i Homepage (perfil `monitoring`)
+## Fase 5b — AdGuard Home, Uptime Kuma i Homepage (perfil `monitoring`, només LAN)
 
 1. Afegeix `monitoring` a `COMPOSE_PROFILES` (o usa `--profile monitoring`) i
    aixeca els serveis:
@@ -370,14 +402,21 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    docker compose ps
    ```
 
-2. **AdGuard Home** (DNS LAN + bloqueig):
+2. **Noms DNS locals**: els panells es serveixen per `caddy-local` a
+   `http://*.homelab:8080`. Cal que `adguard.homelab`, `uptime.homelab`,
+   `home.homelab` i `captionit.homelab` resolguin a `LAN_IP`
+   (`192.0.2.10`). Opcions: reescriptures DNS a AdGuard Home (un cop
+   configurat), regla DNS al router o `/etc/hosts` als clients. Aquests noms
+   només funcionen dins la LAN; no es publiquen a Internet.
 
-   - Obre el panell **només des de la LAN**: `https://adguard.example.com`
-     (Caddy permet `private_ranges` i retorna 404 a la resta) o per túnel SSH.
-   - Completa l'assistent inicial: usuari/contrasenya forts, upstream DNS
-     (p. ex. Quad9/Cloudflare), bootstrap DNS, llistes de bloqueig, retenció
+3. **AdGuard Home** (DNS LAN + bloqueig):
+
+   - Obre el panell **només des de la LAN**: `http://adguard.homelab:8080` o per
+     túnel SSH. Completa l'assistent inicial: usuari/contrasenya forts, upstream
+     DNS (p. ex. Quad9/Cloudflare), bootstrap DNS, llistes de bloqueig, retenció
      del query log curta (24–72 h), **DHCP desactivat** (el router continua
      fent DHCP).
+   - Crea les reescriptures DNS dels quatre noms `*.homelab` cap a `LAN_IP`.
    - Comprova que l'host no depèn només d'AdGuard per resoldre (mantén un
      resolver alternatiu) i que `sudo ss -lntup | grep ':53 '` mostra el bind a
      `${LAN_IP}:53` (Docker) sense conflicte amb `systemd-resolved`
@@ -385,41 +424,46 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      a `/run/systemd/resolve/resolv.conf`.
    - Al router, posa el DNS del DHCP a `LAN_IP` (i revisa IPv6 perquè no
      bypassi AdGuard). Des de fora de la LAN, 53/tcp i 53/udp no han de
-     respondre; comprova-ho.
+     respondre; comprova-ho. El panell 3000 no es publica mai i no té ruta al
+     domini públic.
    - Guarda les credencials al gestor de contrasenyes i posa-les també a
      `.env` (`HOMEPAGE_VAR_ADGUARD_USER` / `HOMEPAGE_VAR_ADGUARD_PASSWORD`).
 
-3. **Uptime Kuma**:
+4. **Uptime Kuma**:
 
-   - Obre `https://uptime.example.com` (basic_auth de Caddy; usuari/hash a
-     `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
+   - Obre `http://uptime.homelab:8080` (basic_auth de `caddy-local`; usuari/hash
+     a `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
    - Crea els monitors: HTTP interns (`barcodes:8080/health`, `drawings-app:8080`,
      `captionit-web:80`, `captionit-sse:3001/health`,
      `captionit-postgrest:3000`, `filebrowser:8080`), DNS/TCP 53 a `LAN_IP` i
-     HTTPS públics de cada domini.
+     HTTPS públics de les rutes `/files/`, `/barcodes/`, `/drawings/` sota
+     `example.com` (i dominis de clients actius).
    - Configura el canal de notificació (correu/SMTP: host, port, usuari,
      contrasenya d'aplicació/token i destinatari; amb Gmail,
      `smtp.gmail.com` i contrasenya d'aplicació amb 2FA) i crea una status page
      (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la contrasenya SMTP al
      repo.
    - Prova el login i les actualitzacions en temps real (WebSocket) a través de
-     Caddy.
+     `caddy-local`.
 
-4. **Homepage**:
+5. **Homepage**:
 
    - Els YAML versionats a `homepage/config/` es copien a
      `${STATE_DIR}/homepage/config` al `bootstrap-host.sh` (només si no
      existeixen). Edita els de `${STATE_DIR}/homepage/config` si vols canvis.
-   - Obre `https://home.example.com` (basic_auth de Caddy). Comprova que els
-     widgets d'AdGuard, FileBrowser i Uptime Kuma carreguen (credencials
-     `HOMEPAGE_VAR_*` a `.env`) i que l'estat dels contenidors surt pel
-     `docker-socket-proxy` (només lectura; `/images/json` ha de retornar 403).
-   - Revisa que `HOMEPAGE_ALLOWED_HOSTS` inclogui `${HOMEPAGE_DOMAIN}` (ja es
+   - Obre `http://home.homelab:8080` (basic_auth de `caddy-local`). Comprova que
+     els enllaços públics surten de `HOMEPAGE_VAR_DOMAIN` (`/files/`,
+     `/barcodes/`, `/drawings/`) i que els panells locals apunten a
+     `http://*.homelab:8080`. Comprova que els widgets d'AdGuard, FileBrowser i
+     Uptime Kuma carreguen (credencials `HOMEPAGE_VAR_*` a `.env`) i que l'estat
+     dels contenidors surt pel `docker-socket-proxy` (només lectura;
+     `/images/json` ha de retornar 403).
+   - Revisa que `HOMEPAGE_ALLOWED_HOSTS` inclogui `home.homelab:8080` (ja es
      passa des del compose).
 
 ## Fase 6 — Accés als fitxers amb FileBrowser
 
-1. **FileBrowser** (només HTTPS darrere Caddy):
+1. **FileBrowser** (només HTTPS darrere Caddy, ruta `/files/`):
 
    ```bash
    docker compose up -d filebrowser
@@ -427,12 +471,14 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    sudo bash /opt/homelab/scripts/init-filebrowser.sh   # contrasenya forta, signup off
    ```
 
-   Obre `https://files.example.com`, inicia sessió amb l'usuari admin i la
-   contrasenya generada. Comprova que des de la LAN el port 80/8080 del
-   contenidor no està publicat (`ss -lntp | grep -E '8080|80'` només ha de
-   mostrar Caddy/altres serveis esperats) i que `http://` redirigeix a `https://`.
+   Obre `https://example.com/files/`, inicia sessió amb l'usuari
+   admin i la contrasenya generada. Comprova que des de la LAN el port 80/8080
+   del contenidor no està publicat (`ss -lntp | grep -E '8080|80'` només ha de
+   mostrar el Caddy públic, `caddy-local` a `LAN_IP:8080` i els serveis
+   esperats) i que `http://` redirigeix a `https://`. El `settings.json` de
+   FileBrowser ha de tenir `"baseURL": "/files"` (el bootstrap el copia).
 
-2. Comprova Fail2ban amb el log de Caddy:
+2. Comprova Fail2ban amb el log del Caddy públic:
 
    ```bash
    sudo fail2ban-regex /var/log/caddy/access.log /etc/fail2ban/filter.d/caddy-auth.conf
@@ -441,13 +487,16 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
 
 ## Fase 7 — Automatització: DDNS, backups i timers
 
-1. **DDNS** (deSEC i/o DuckDNS): crea `/etc/homelab/ddns.env` (plantilla a
-   `scripts/ddns.env.example`), permisos `600`, i activa el timer:
+1. **DDNS DuckDNS**: crea `/etc/homelab/ddns.env` (plantilla a
+   `scripts/ddns.env.example`), permisos `600`, i activa el timer. El token mai
+   no va al repo ni a `.env`:
 
    ```bash
    sudo install -d -m 700 /etc/homelab
    sudo cp /opt/homelab/scripts/ddns.env.example /etc/homelab/ddns.env
    sudo chmod 600 /etc/homelab/ddns.env && sudo nano /etc/homelab/ddns.env
+   # DUCKDNS_DOMAINS=amartorells
+   # DUCKDNS_TOKEN=<token real de DuckDNS>
    sudo cp /opt/homelab/systemd/homelab-ddns.* /etc/systemd/system/
    sudo systemctl daemon-reload && sudo systemctl enable --now homelab-ddns.timer
    sudo systemctl start homelab-ddns.service && journalctl -u homelab-ddns -n 20 --no-pager
@@ -494,8 +543,8 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
   `sudo systemctl start homelab-backup.service`.
 - **Canvis de configuració**: edita fitxers, valida (`docker compose config --quiet`,
   `caddy validate`), aplica (`docker compose up -d` o `caddy reload`).
-- **Logs**: `docker compose logs -f <servei>`, `/var/log/caddy/access.log`,
-  `journalctl -u homelab-backup -u homelab-ddns`.
+- **Logs**: `docker compose logs -f <servei>`, `/var/log/caddy/access.log` i
+  `/var/log/caddy/local-access.log`, `journalctl -u homelab-backup -u homelab-ddns`.
 - **Reinici**: tots els serveis tenen `restart: unless-stopped`; els contenidors
   tornen a arrencar amb Docker. Comprova després del reinici amb
   `healthcheck.sh`.

@@ -6,7 +6,8 @@ backups/recuperació. Tot el programari és gratuït i open source.
 
 > **Important:** els fitxers són plantilles llestes per adaptar. Tots els valors
 > que has de canviar són a `.env` (copia `.env.example` a `.env` al servidor) i
-> als llocs marcats amb `CHANGE_ME` o `example.com`.
+> als llocs marcats amb `CHANGE_ME` o `example.com`. El domini públic real del
+> desplegament és `example.com` (DuckDNS).
 
 > **Estat:** els serveis del pla estan implementats al repositori
 > (Barcodes, DRAWINGS, CaptionIt, AdGuard Home, Uptime Kuma, Homepage i NAS).
@@ -21,24 +22,26 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Variable / assumpte | Valor assumit | On es canvia |
 | --- | --- | --- |
 | Sistema operatiu | Raspberry Pi OS Lite 64-bit (Bookworm/Trixie) — [descàrrega oficial](https://www.raspberrypi.com/software/operating-systems/) i [Raspberry Pi Imager](https://www.raspberrypi.com/software/) | Instal·lació |
-| Accés públic | IPv4 pública + port forwarding 80/443/tcp i 443/udp al router | Router |
-| IP local de la Pi | `192.0.2.10` (reserva DHCP al router) | Router / `LAN_CIDR` |
+| Accés públic | IPv4 pública + port forwarding 80/443/tcp i 443/udp al router (pendent resoldre doble NAT) | Router |
+| IP local de la Pi | `192.0.2.10` (reserva DHCP al router; pendent MAC de la Pi) | Router / `LAN_CIDR` |
 | Interfície LAN | `end0` (Pi 5; comprova-ho amb `ip -br link`) | `.env` (`LAN_IFACE`) |
 | Xarxa local | `192.0.2.10/24` | `.env` (`LAN_CIDR`) |
-| Domini propi | `example.com` (subdominis per servei) | `.env` (`DOMAIN`, `*_DOMAIN`) |
-| DDNS gratuït | deSEC (`*.dedyn.io`) i/o DuckDNS (`*.duckdns.org`); a deSEC pot ser el `DOMAIN` base amb subdominis `CNAME` | `.env` + `scripts/ddns-update.sh` |
+| Domini públic únic | `example.com` (DuckDNS) | `.env` (`DOMAIN`) + `/etc/homelab/ddns.env` |
+| DDNS gratuït | DuckDNS (`example.com`); token només a `/etc/homelab/ddns.env` o `.local-secrets/ddns.env` (ignorat) | `scripts/ddns-update.sh` + timer systemd |
+| Rutes públiques | Només `/files/`, `/barcodes/` i `/drawings/`; la resta del domini retorna 404 | `proxy/sites/00-homelab.caddy` |
 | Dominis de clients | DNS del client apuntant (A/CNAME) a la IP pública / DDNS | `proxy/sites/` + `scripts/add-client-domain.sh` |
-| Proxy invers | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/` |
-| Emmagatzematge de fitxers | `/srv/nas`, accessible amb FileBrowser només per HTTPS darrere Caddy | `compose/filebrowser.yml` |
+| Proxy invers públic | Caddy 2 (TLS automàtic Let's Encrypt via HTTP-01) | `proxy/Caddyfile`, `proxy/sites/00-homelab.caddy` |
+| Proxy invers local | Caddy 2 només LAN a `LAN_IP:8080`, HTTP, sense ACME | `proxy/Caddyfile.local`, contenidor `caddy-local` |
+| Emmagatzematge de fitxers | `/srv/nas`, accessible amb FileBrowser només per HTTPS darrere Caddy (`/files/`) | `compose/filebrowser.yml`, `nas/filebrowser/settings.json` |
 | Usuari servei | UID/GID `1000` (host `homelab-admin`; FileBrowser) | `.env` (`PUID`, `PGID`) |
 | Zona horària | `Europe/Madrid` | `.env` (`TZ`) |
-| Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 mai!) | UFW + router |
-| AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN via Caddy | `compose/adguard.yml`, `proxy/sites/55-adguard.caddy` |
-| Uptime Kuma / Homepage | HTTPS amb `basic_auth` de Caddy | `compose/monitoring.yml`, `65-uptime-kuma.caddy`, `70-homepage.caddy` |
+| Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 i 8080 mai!) | UFW + router |
+| AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN a `http://adguard.homelab:8080` via `caddy-local` | `compose/adguard.yml`, `proxy/Caddyfile.local` |
+| Uptime Kuma / Homepage / CaptionIt | Només LAN via `caddy-local`, HTTP, amb `basic_auth` (CaptionIt també rate limit); **gens exposats a Internet** | `compose/monitoring.yml`, `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
 | Alertes d'Uptime Kuma | Correu per SMTP (p. ex. Gmail amb contrasenya d'aplicació); paràmetres a la UI i al gestor de contrasenyes | UI d'Uptime Kuma |
-| CaptionIt | Mateix origen `/api` + `/sse`; `basic_auth` a Caddy (fins endureix RLS) | `compose/apps/captionit.yml`, `50-captionit.caddy` |
+| CaptionIt | Només LAN (`http://captionit.homelab:8080`), mateix origen `/api` + `/sse`; `basic_auth` + `rate_limit` a `caddy-local` (fins endureix RLS) | `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
-| CGNAT | **No** (supòsit; comprova-ho a la Fase 0; si n'hi ha, vegeu `docs/architecture.md#cgnat`) | — |
+| CGNAT / doble NAT | **Pendent de resoldre** (`192.0.2.10 -> 192.0.2.10`); vegeu `docs/architecture.md#cgnat` | Router |
 
 Si el teu proveïdor et dona IPv4 dinàmica, el bloc IPv4 pública continua sent
 vàlid: cal actualitzar el DNS amb DDNS (inclòs) i Caddy renova/emissió els
@@ -50,7 +53,7 @@ certificats amb normalitat.
                          Internet
                             │  TCP 80/443 + UDP 443 (només aquests!)
                             ▼
-                 Router (port forward) ── IPv4 pública / DDNS
+                 Router (port forward) ── IPv4 pública / DuckDNS
                             │
         ┌───────────────────▼──────────────────────────────────────────┐
         │ Raspberry Pi 5 · NVMe ~500 GB · Raspberry Pi OS Lite 64-bit  │
@@ -59,15 +62,20 @@ certificats amb normalitat.
         │                                                              │
         │  Docker network "edge" (internal)                            │
         │  ┌────────────────────────────────────────────────────────┐  │
-        │  │ caddy  (ports 80/443; també connectat a "egress")      │  │
-        │  │  ├─ barcodes.example.com  → barcodes:8080             │  │
-        │  │  ├─ drawings.example.com  → drawings-app:8080         │  │
-        │  │  ├─ captionit.example.com → web / PostgREST / SSE     │  │
-        │  │  ├─ files.example.com     → filebrowser:8080          │  │
-        │  │  ├─ home.example.com      → homepage:3000 (auth)      │  │
-        │  │  ├─ uptime.example.com    → uptime-kuma:3001 (auth)   │  │
-        │  │  ├─ adguard.example.com   → adguard:3000 (només LAN)  │  │
-        │  │  └─ cliente.com           → apache-cliente:80         │  │
+        │  │ caddy públic (80/443; també connectat a "egress")      │  │
+        │  │  domini únic: example.com                  │  │
+        │  │  ├─ /files/    → filebrowser:8080                      │  │
+        │  │  ├─ /barcodes/ → barcodes:8080                         │  │
+        │  │  ├─ /drawings/ → drawings-app:8080                     │  │
+        │  │  ├─ /cliente... (fitxers client .caddy) → apache:80    │  │
+        │  │  └─ qualsevol altra ruta → 404                         │  │
+        │  └────────────────────────────────────────────────────────┘  │
+        │  ┌────────────────────────────────────────────────────────┐  │
+        │  │ caddy-local (LAN_IP:8080, HTTP, sense ACME)            │  │
+        │  │  adguard.homelab    → adguard:3000                     │  │
+        │  │  uptime.homelab     → uptime-kuma:3001 (basic_auth)    │  │
+        │  │  home.homelab       → homepage:3000 (basic_auth)       │  │
+        │  │  captionit.homelab  → web / PostgREST / SSE (auth+RL)  │  │
         │  └────────────────────────────────────────────────────────┘  │
         │       │ edge (internal)                  │ egress (només Caddy)│
         │       ▼                                  ▼                     │
@@ -81,6 +89,7 @@ certificats amb normalitat.
         │                                                              │
         │  filebrowser (edge) ─────────── /srv/nas (NVMe)                │
         │   adguard :53 (LAN_IP, LAN + DOCKER-USER; mai des de WAN)      │
+        │   caddy-local :8080 (LAN_IP, LAN + DOCKER-USER; mai WAN)       │
         │                                                              │
         │  Volums/estat persistent a /srv/homelab (NVMe)                │
         │  Backups xifrats restic → /mnt/backup-sd (microSD 128 GB)     │
@@ -91,8 +100,8 @@ certificats amb normalitat.
 
 | Xarxa | Tipus | Membres | Motiu |
 | --- | --- | --- | --- |
-| `edge` | bridge `internal: true` | Caddy + contenidors publicats | Els contenidors web no tenen sortida a Internet |
-| `egress` | bridge normal | Només Caddy | Caddy necessita sortida per ACME/Let's Encrypt |
+| `edge` | bridge `internal: true` | Caddy públic, `caddy-local` i contenidors publicats/local | Els contenidors web no tenen sortida a Internet |
+| `egress` | bridge normal | Només Caddy públic | Caddy necessita sortida per ACME/Let's Encrypt |
 | `drawings_backend` | internal | `drawings-app`, `drawings-mysql` | La BD mai no és a `edge` |
 | `captionit_backend` | internal | `captionit-db`, `captionit-postgrest`, `captionit-sse` | PostgreSQL de CaptionIt mai a `edge` |
 | `apache_backend` / `tomcat_backend` | internal | Plantilles | Aïllament de backend/BD per projecte |
@@ -101,13 +110,23 @@ certificats amb normalitat.
 | `socket_proxy` | internal | `homepage`, `docker-socket-proxy` | Socket Docker en només lectura, aïllat de `edge` |
 | `<client>_backend` | internal | Projecte/client nou | Cada client amb la seva xarxa interna |
 
-Només Caddy publica `ports:` a Internet. L'única excepció és **AdGuard Home**,
-que publica `53/tcp` i `53/udp` enllaçats a `${LAN_IP}` (mai el 3000) i es
-filtra amb UFW i la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh` +
+Només Caddy públic publica `ports:` a Internet (80/443). Les úniques excepcions
+en ports d'host són serveis **només LAN** enllaçats a `${LAN_IP}`:
+**AdGuard Home** (`53/tcp` i `53/udp`; mai el 3000) i **caddy-local**
+(`8080/tcp` per als panells locals; mai a Internet). Ambdós estan filtrats amb
+UFW i la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh` +
 `systemd/homelab-firewall.service`). La resta de serveis no publiquen ports;
 es comuniquen per nom de servei dins de les xarxes Docker. FileBrowser accedeix
-a les dades de `/srv/nas` des de la xarxa `edge`; AdGuard publica DNS només a
-`${LAN_IP}` i UFW/`DOCKER-USER` en limiten l'accés a la LAN.
+a les dades de `/srv/nas` des de la xarxa `edge`.
+
+### Noms locals
+
+Els panells només LAN es resolen a la xarxa local amb aquests hostnames:
+`adguard.homelab`, `uptime.homelab`, `home.homelab` i `captionit.homelab`, tots
+al port `8080` de `LAN_IP`. Cal afegir-los com a reescriptura DNS a AdGuard
+Home (o al router / `/etc/hosts` dels clients) apuntant a `LAN_IP`. El trànsit
+local és HTTP (no surt mai de la LAN); l'accés remot requereix túnels SSH o una
+VPN que no formen part d'aquesta configuració base.
 
 ### Disc (NVMe ~500 GB)
 
@@ -138,7 +157,8 @@ queden a `templates`).
 | Component | Estat | `mem_limit` | Consum real ~0 trànsit |
 | --- | --- | --- | --- |
 | Sistema + Docker + UFW/Fail2ban | ara | ~0,7 GB (reservat) | 0,45–0,6 GB |
-| Caddy | ara | 256 MB | 30–50 MB |
+| Caddy públic | ara | 256 MB | 30–50 MB |
+| Caddy local (`caddy-local`) | ara | 128 MB | 20–40 MB |
 | FileBrowser | ara | 256 MB | 15–30 MB |
 | Barcodes (Java) | ara | 512 MB | 250–400 MB |
 | DRAWINGS app | ara | 768 MB | 300–450 MB |
@@ -157,10 +177,10 @@ queden a `templates`).
 
 | Escenari | RAM |
 | --- | --- |
-| Límits totals (incl. SO ~0,7 GB) | ~5,4–5,9 GB |
-| Consum real amb **0 trànsit** | ~1,8–3,1 GB (típic ~2,5 GB) |
-| Consum real amb **poc trànsit** | ~2,6–4,4 GB (típic ~3,6 GB) |
-| Consum real amb **10 usuaris simultanis per app** | ~3,7–5,9 GB (típic ~4,5–5 GB) |
+| Límits totals (incl. SO ~0,7 GB) | ~5,5–6,0 GB |
+| Consum real amb **0 trànsit** | ~1,8–3,2 GB (típic ~2,5 GB) |
+| Consum real amb **poc trànsit** | ~2,6–4,5 GB (típic ~3,6 GB) |
+| Consum real amb **10 usuaris simultanis per app** | ~3,7–6,0 GB (típic ~4,5–5 GB) |
 
 - Amb 10 usuaris simultanis per aplicació el límit real serà la CPU (4 nuclis)
   i la xarxa, no la RAM; els serveis més pesats (DRAWINGS+MySQL, CaptionIt) poden
@@ -184,12 +204,12 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 
 | Projecte | Tipus | Desplegament a homelab |
 | --- | --- | --- |
-| `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` (llest) |
-| `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` (llest) |
-| `CaptionIt` | PostgreSQL 17 + PostgREST + SSE Node + frontend Vite (build de producció) | `compose/apps/captionit.yml` + `50-captionit.caddy` (mateix origen `/api` i `/sse`, `basic_auth` a Caddy) |
-| AdGuard Home | DNS/bloqueig LAN (servei nou) | `compose/adguard.yml` + `55-adguard.caddy` (53 LAN + panell només LAN) |
-| Uptime Kuma | Monitoratge i alertes (servei nou) | `compose/monitoring.yml` + `65-uptime-kuma.caddy` |
-| Homepage | Panell d'inici (servei nou) | `compose/monitoring.yml` + `70-homepage.caddy` + `homepage/config/` |
+| `Barcodes` | Java 25, servidor HTTP propi + web estàtica | `compose/apps/barcodes.yml` + `images/barcodes/Dockerfile` (prefix `/barcodes`, públic) |
+| `DRAWINGS` | Spring Boot + MySQL 8.4 | `compose/apps/drawings.yml` + `images/drawings/Dockerfile` (prefix `/drawings`, públic) |
+| `CaptionIt` | PostgreSQL 17 + PostgREST + SSE Node + frontend Vite (build de producció) | `compose/apps/captionit.yml` + `proxy/Caddyfile.local` (mateix origen `/api` i `/sse`, `basic_auth` + rate limit, només LAN) |
+| AdGuard Home | DNS/bloqueig LAN (servei nou) | `compose/adguard.yml` + `proxy/Caddyfile.local` (53 LAN + panell només LAN) |
+| Uptime Kuma | Monitoratge i alertes (servei nou) | `compose/monitoring.yml` + `proxy/Caddyfile.local` (només LAN) |
+| Homepage | Panell d'inici (servei nou) | `compose/monitoring.yml` + `proxy/Caddyfile.local` + `homepage/config/` (només LAN) |
 
 ## 3. Estructura de carpetes
 
@@ -197,8 +217,8 @@ Vegeu `docs/projects-inventory.md` per detall. Resum:
 homelab/
 ├── compose.yaml                  # orquestrador (include de mòduls)
 ├── compose/
-│   ├── proxy.yml                 # Caddy
-│   ├── filebrowser.yml           # FileBrowser (HTTPS darrere Caddy)
+│   ├── proxy.yml                 # Caddy públic + caddy-local (només LAN)
+│   ├── filebrowser.yml           # FileBrowser (HTTPS darrere Caddy, /files/)
 │   ├── adguard.yml               # AdGuard Home (perfil "monitoring")
 │   ├── monitoring.yml            # Uptime Kuma, Homepage i docker-socket-proxy
 │   ├── apps/                     # Un fitxer per projecte/client
@@ -209,18 +229,21 @@ homelab/
 │       ├── apache-php.yml
 │       └── tomcat.yml
 ├── proxy/
-│   ├── Caddyfile
-│   └── sites/                    # Un fitxer .caddy per domini
+│   ├── Caddyfile                 # Caddy públic (TLS)
+│   ├── Caddyfile.local           # Caddy només LAN (HTTP, LAN_IP:8080)
+│   └── sites/                    # 00-homelab.caddy + .example de clients
 ├── homepage/config/              # Plantilles YAML de Homepage ({{HOMEPAGE_VAR_*}})
 ├── images/
 │   ├── apache/                   # php.ini i hardening Apache
+│   ├── barcodes/Dockerfile       # build amb rutes estàtiques /barcodes
+│   ├── drawings/Dockerfile       # build amb rutes JS /drawings
 │   ├── caddy/Dockerfile          # Caddy 2.10.2 + caddy-ratelimit (rate_limit)
 │   ├── captionit/web.Dockerfile  # build de producció del frontend (Node -> Apache)
 ├── nas/
-│   └── filebrowser/settings.json
+│   └── filebrowser/settings.json # baseURL=/files
 ├── security/
 │   ├── ssh/99-homelab-hardening.conf
-│   ├── ufw/README.md             # UFW + DOCKER-USER (AdGuard 53 només LAN)
+│   ├── ufw/README.md             # UFW + DOCKER-USER (53 i 8080 només LAN)
 │   └── fail2ban/                 # jail.local + filtre Caddy + acció DOCKER-USER
 ├── sites/template/index.php      # Pàgina de prova Apache/PHP
 ├── tomcat/webapps/               # WAR per a la plantilla Tomcat
@@ -243,7 +266,7 @@ sudo cp /opt/homelab/.env.example /opt/homelab/.env && sudo chown root:docker /o
 sudo nano /opt/homelab/.env                 # posa els TEUS valors i secrets
 sudo /opt/homelab/scripts/bootstrap-host.sh # crea directoris i permisos
 sudo /opt/homelab/scripts/apply-host-tuning.sh # zram + swapfile NVMe + sysctl + fstrim
-sudo /opt/homelab/scripts/apply-ufw.sh      # UFW + cadena DOCKER-USER (53 només LAN)
+sudo /opt/homelab/scripts/apply-ufw.sh      # UFW + cadena DOCKER-USER (53 i 8080 només LAN)
 # Per a tots els serveis: COMPOSE_PROFILES=apps,monitoring a .env
 cd /opt/homelab && sudo docker compose up -d --build
 sudo /opt/homelab/scripts/init-filebrowser.sh
@@ -260,7 +283,7 @@ timers de DDNS i backups (`systemd/`).
 ## 5. Documentació
 
 - [`PENDENTS.md`](PENDENTS.md) — fitxer únic amb tot el que queda pendent: tasques prèvies, activació al servidor, proves a la Pi i optimitzacions.
-- [`docs/architecture.md`](docs/architecture.md) — flux multidomini, DDNS, xarxes, disc i RAM, CGNAT.
+- [`docs/architecture.md`](docs/architecture.md) — flux de domini únic amb rutes públiques, DDNS DuckDNS, xarxes, disc i RAM, CGNAT.
 - [`docs/install.md`](docs/install.md) — pla per fases (NVMe, seguretat, Docker, proxy+TLS, projectes i FileBrowser).
 - [`docs/backup-restore.md`](docs/backup-restore.md) — restic a microSD, retenció i recuperació.
 - [`docs/checklist.md`](docs/checklist.md) — comprovacions de salut, logs, TLS, nou domini de client.
@@ -272,11 +295,19 @@ timers de DDNS i backups (`systemd/`).
 - `docker compose config --quiet` amb `.env.example` (perfils `apps` i tots
   els perfils actius): OK.
 - `caddy validate` amb la imatge pròpia `homelab/caddy:local` (Caddy 2.10.2 +
-  `caddy-ratelimit`, `images/caddy/Dockerfile`) i els 7 llocs actius:
-  `Valid configuration`; `caddy list-modules` inclou `http.handlers.rate_limit`.
-  Prova de fum amb el `Caddyfile` de prova: `429 Too Many Requests` en superar
-  el límit, `encode zstd gzip` comprimeix HTML/JSON i respecta les respostes
-  que ja arriben comprimides (no les recomprimeix).
+  `caddy-ratelimit`, `images/caddy/Dockerfile`): `Valid configuration`;
+  `caddy list-modules` inclou `http.handlers.rate_limit`. Prova de fum amb el
+  `Caddyfile` de prova: `429 Too Many Requests` en superar el límit,
+  `encode zstd gzip` comprimeix HTML/JSON i respecta les respostes que ja
+  arriben comprimides (no les recomprimeix).
+- **Migració a domini únic DuckDNS i rutes públiques** (`/files/`, `/barcodes/`,
+  `/drawings/`): `proxy/sites/00-homelab.caddy` substitueix els 7 llocs públics
+  antics; la resta del domini retorna 404. AdGuard Home, Uptime Kuma, Homepage i
+  CaptionIt passen a `caddy-local` (`proxy/Caddyfile.local`), enllaçat només a
+  `LAN_IP:8080` i filtrat a `LAN_CIDR` per UFW i `DOCKER-USER`. Els tokens
+  DuckDNS són fora de Git (`.local-secrets/ddns.env` ignorat o
+  `/etc/homelab/ddns.env` al servidor). Pendents de prova real a la Pi quan es
+  posi en marxa el 25/12/2026.
 - **Bloc 1 d'optimitzacions**: límits de logs Docker (`10m` × 3) a tots els
   serveis dels mòduls compose; flags de JVM de Barcodes/DRAWINGS validats amb
   `eclipse-temurin:25-jre`; flags de MySQL validats amb
@@ -288,8 +319,9 @@ timers de DDNS i backups (`systemd/`).
   codi de v2.10.0.
 - Sintaxi de tots els scripts `.sh` (`bash -n`): OK; finals de línia LF.
 - FileBrowser `v2.31.2` provat amb `settings.json`: login correcte `200`,
-  contrasenya incorrecta `403`, i el filtre `caddy-auth` coincideix amb el log
-  JSON de Caddy per a `401/403` a `/api/login`.
+  contrasenya incorrecta `403`; `baseURL=/files` fa que el frontend generi
+  enllaços i crides API sota `/files/`, i el filtre `caddy-auth` coincideix amb
+  `/files/api/login` al log JSON del Caddy públic.
 - Apache (`php:8.3-apache-bookworm`) i Tomcat (`tomcat:11-jdk21-temurin`)
   provats en mode `read_only` amb les capacitats indicades; `.git` bloquejat
   per Apache; WAR servit per Tomcat des de `webapps` en només lectura.
@@ -313,8 +345,8 @@ timers de DDNS i backups (`systemd/`).
   `/images/json` `403`.
 - **AdGuard Home** v1.0.2: primera execució i instal·lació via API provades;
   resolució DNS real per `127.0.0.1:53` (port publicat a `LAN_IP`), `AdGuardHome.yaml`
-  persistent a `${STATE_DIR}/adguard/conf` i panell servit via Caddy (allowlist
-  `private_ranges`).
+  persistent a `${STATE_DIR}/adguard/conf` i panell servit via `caddy-local`
+  (només LAN).
 - **Uptime Kuma** 2.5.13: arrenca en mode assistent amb SQLite a
   `${STATE_DIR}/uptime-kuma` (volum local NVMe), `read_only` i healthcheck OK.
 - **Apache endurit**: `mod_headers` carregat condicionalment i configuració
@@ -329,21 +361,27 @@ timers de DDNS i backups (`systemd/`).
 ## Notes de seguretat
 
 - Docker publica ports via iptables i pot saltar-se UFW. Per això **només**
-  Caddy té `ports:` públics (80/443) i AdGuard publica `53/tcp` i `53/udp`
-  enllaçats a `${LAN_IP}`, filtrats per UFW i per la cadena `DOCKER-USER`
-  (`scripts/apply-docker-user.sh`, reaplicada al boot per
-  `systemd/homelab-firewall.service`). Vegeu `security/ufw/README.md`.
+  Caddy públic té `ports:` públics (80/443); AdGuard publica `53/tcp` i `53/udp`
+  i `caddy-local` publica `8080/tcp`, tots enllaçats a `${LAN_IP}` i filtrats
+  per UFW i per la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh`,
+  reaplicada al boot per `systemd/homelab-firewall.service`). Vegeu
+  `security/ufw/README.md`.
 - Els contenidors corren amb `cap_drop: ALL`, `no-new-privileges`, límits de
   memòria/PID i, quan és possible, `read_only: true`.
-- Els secrets (`.env`, contrasenyes de restic) no es committegen; `.gitignore`
-  els exclou.
+- Els secrets (`.env`, contrasenyes de restic, `/etc/homelab/ddns.env`) no es
+  committegen; `.gitignore` exclou `.env` i `.local-secrets/`. El token de
+  DuckDNS no s'escriu mai a `.env` ni a fitxers versionats.
 - FileBrowser no publica cap port: només és accessible per HTTPS a través de
-  Caddy, amb contrasenya forta i Fail2ban vigilant els 401/403 de `/api/login`.
-- CaptionIt, Homepage i Uptime Kuma estan protegits amb `basic_auth` de Caddy
-  (els 401 repetits entren al filtre `caddy-auth`). CaptionIt **no** és apte per
+  Caddy a `/files/`, amb contrasenya forta i Fail2ban vigilant els 401/403 de
+  `/files/api/login`.
+- AdGuard Home, Uptime Kuma, Homepage i CaptionIt **no són accessibles des
+  d'Internet**: només viuen a `caddy-local` (LAN, `LAN_IP:8080`) i no tenen cap
+  ruta al Caddy públic. Uptime Kuma, Homepage i CaptionIt estan protegits amb
+  `basic_auth` de `caddy-local`; CaptionIt a més té `rate_limit` (120
+  peticions/minut per IP) i límit de cos de 256 KB. CaptionIt **no** és apte per
   exposició oberta sense auth: els endpoints `/broadcast`, `/answers` i `/votes`
-  del SSE no tenen autenticació i les RLS són permissives; el `basic_auth` i el
-  `rate_limit` de Caddy (120 peticions/minut per IP) són la protecció per defecte
-  fins que s'endureixi l'aplicació.
-- El panell d'AdGuard només és accessible des d'IPs privades (`private_ranges` a
-  Caddy); el port 3000 no es publica mai i el 53 no s'ha de reenviar mai al router.
+  del SSE no tenen autenticació i les RLS són permissives; el `basic_auth`, el
+  `rate_limit` i l'aïllament a la LAN són la protecció per defecte fins que
+  s'endureixi l'aplicació.
+- El panell d'AdGuard només és accessible des de la LAN (`caddy-local`); el port
+  3000 no es publica mai i el 53 no s'ha de reenviar mai al router.

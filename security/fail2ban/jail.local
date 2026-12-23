@@ -21,8 +21,8 @@ maxretry = 4
 bantime = 2h
 
 [caddy-auth]
-# Protegeix el login de FileBrowser (401/403 repetits a /api/login).
-# El log és JSON de Caddy muntat des de ${CADDY_LOG_DIR}/access.log.
+# Protegeix el login públic de FileBrowser (/files/api/login amb 401/403).
+# El log és el JSON del Caddy públic a ${CADDY_LOG_DIR}/access.log.
 # banaction=docker-user: Caddy publica ports via Docker (FORWARD/DOCKER-USER);
 # una regla INPUT no bloquejaria l'atacant.
 enabled = true

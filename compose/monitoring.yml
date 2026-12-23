@@ -108,7 +108,8 @@ services:
       start_period: 30s
 
   homepage:
-    # Panell d'inici. No té login propi: Caddy el protegeix amb basic_auth.
+    # Panell d'inici. No té login propi: el protegeix caddy-local amb basic_auth
+    # (només LAN, http://home.homelab:8080).
     image: ghcr.io/gethomepage/homepage:v2.10.0
     container_name: homelab-homepage
     profiles: ["monitoring"]
@@ -134,18 +135,14 @@ services:
       TZ: ${TZ:-Europe/Madrid}
       NODE_OPTIONS: "--max-old-space-size=160"
       # Obligatori: Homepage rebutja peticions amb un Host no llistat.
-      # localhost/127.0.0.1 només per al healthcheck intern del contenidor.
-      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_DOMAIN:?Set HOMEPAGE_DOMAIN in .env},localhost,127.0.0.1
+      # home.homelab:8080 és el hostname del caddy-local; localhost/127.0.0.1
+      # només per al healthcheck intern del contenidor.
+      HOMEPAGE_ALLOWED_HOSTS: home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1
       LOG_TARGETS: stdout
-      # Dominis per als enllaços de services.yaml/bookmarks.yaml (plantilles
-      # versionades sense cap secret ni domini hardcodejat).
-      HOMEPAGE_VAR_BARCODES_DOMAIN: ${BARCODES_DOMAIN:?Set BARCODES_DOMAIN in .env}
-      HOMEPAGE_VAR_DRAWINGS_DOMAIN: ${DRAWINGS_DOMAIN:?Set DRAWINGS_DOMAIN in .env}
-      HOMEPAGE_VAR_CAPTIONIT_DOMAIN: ${CAPTIONIT_DOMAIN:?Set CAPTIONIT_DOMAIN in .env}
-      HOMEPAGE_VAR_FILES_DOMAIN: ${FILES_DOMAIN:?Set FILES_DOMAIN in .env}
-      HOMEPAGE_VAR_HOMEPAGE_DOMAIN: ${HOMEPAGE_DOMAIN:?Set HOMEPAGE_DOMAIN in .env}
-      HOMEPAGE_VAR_UPTIME_KUMA_DOMAIN: ${UPTIME_KUMA_DOMAIN:?Set UPTIME_KUMA_DOMAIN in .env}
-      HOMEPAGE_VAR_ADGUARD_DOMAIN: ${ADGUARD_DOMAIN:?Set ADGUARD_DOMAIN in .env}
+      # Plantilles versionades sense cap secret ni domini hardcodejat:
+      # {{HOMEPAGE_VAR_DOMAIN}} per als enllaços públics (/files/, /barcodes/,
+      # /drawings/) i els enllaços locals / rutes del caddy-local per a la resta.
+      HOMEPAGE_VAR_DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
       # Credencials dels widgets (es resolen amb {{HOMEPAGE_VAR_*}} als YAML).
       HOMEPAGE_VAR_ADGUARD_USER: ${HOMEPAGE_VAR_ADGUARD_USER:-admin}
       HOMEPAGE_VAR_ADGUARD_PASSWORD: ${HOMEPAGE_VAR_ADGUARD_PASSWORD:-CHANGE_ME_ADGUARD_ADMIN_PASSWORD}

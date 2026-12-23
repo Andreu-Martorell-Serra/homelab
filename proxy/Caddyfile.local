@@ -1,0 +1,157 @@
+# Caddyfile del proxy NOMÉS LAN (contenidor caddy-local).
+# Escolta només a LAN_IP:8080 (binding de compose/proxy.yml) i no obté
+# certificats públics: HTTP a la xarxa local, sense exposició a Internet.
+#
+# Noms locals (cal resolució DNS a LAN_IP; vegeu docs/install.md):
+#   http://adguard.homelab:8080    -> AdGuard Home (login propi)
+#   http://uptime.homelab:8080     -> Uptime Kuma (basic_auth + login propi)
+#   http://home.homelab:8080       -> Homepage (basic_auth)
+#   http://captionit.homelab:8080  -> CaptionIt (basic_auth, /api i /sse)
+#
+# Els panells mai no es publiquen al domini públic ni al router.
+
+{
+	auto_https off
+	admin localhost:2019
+
+	servers {
+		timeouts {
+			read_body 30s
+			read_header 15s
+			# Sense write_timeout dur: els streams SSE de CaptionIt duren hores.
+			idle 2m
+		}
+	}
+
+	# Fitxer de log propi per no barrejar escriptors amb el Caddy públic.
+	log local_common {
+		output file /var/log/caddy/local-access.log {
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 168h
+		}
+		format json
+	}
+}
+
+(local_headers) {
+	header {
+		-Server
+		-X-Powered-By
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		X-Robots-Tag "noindex, nofollow"
+	}
+}
+
+(log_local) {
+	log local_common
+}
+
+# --- AdGuard Home (el login el gestiona AdGuard; només LAN) ---
+http://adguard.homelab:8080 {
+	import local_headers
+	import log_local
+	encode zstd gzip
+	reverse_proxy adguard:3000
+}
+
+# --- Uptime Kuma (basic_auth de Caddy + login propi) ---
+http://uptime.homelab:8080 {
+	import local_headers
+	import log_local
+
+	basic_auth {
+		{$UPTIME_KUMA_BASIC_AUTH_USER} {$UPTIME_KUMA_BASIC_AUTH_HASH}
+	}
+
+	encode zstd gzip
+	# Els WebSocket de Kuma passen per reverse_proxy sense configuració extra.
+	reverse_proxy uptime-kuma:3001 {
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# --- Homepage (no té login propi: basic_auth a Caddy) ---
+http://home.homelab:8080 {
+	import local_headers
+	import log_local
+
+	basic_auth {
+		{$HOMEPAGE_BASIC_AUTH_USER} {$HOMEPAGE_BASIC_AUTH_HASH}
+	}
+
+	encode zstd gzip
+	reverse_proxy homepage:3000
+}
+
+# --- CaptionIt (només LAN; basic_auth, rate limit i mateix origen) ---
+# El model d'autenticació del projecte no és apte per a exposició oberta
+# (/broadcast, /answers i /votes sense auth i RLS permissiva): es manté el
+# basic_auth de Caddy i el rate limit.
+http://captionit.homelab:8080 {
+	import local_headers
+	import log_local
+
+	basic_auth {
+		{$CAPTIONIT_BASIC_AUTH_USER} {$CAPTIONIT_BASIC_AUTH_HASH}
+	}
+
+	rate_limit {
+		zone captionit {
+			key    {remote_host}
+			events 120
+			window 1m
+		}
+	}
+
+	request_body {
+		max_size 256KB
+	}
+
+	# PostgREST: /api/* -> http://captionit-postgrest:3000/* (treu el prefix)
+	handle_path /api/* {
+		encode zstd gzip
+		reverse_proxy captionit-postgrest:3000 {
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Max-Age
+		}
+	}
+
+	# SSE: /sse/* -> http://captionit-sse:3001/* (treu el prefix)
+	handle_path /sse/* {
+		reverse_proxy captionit-sse:3001 {
+			flush_interval -1
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+		}
+	}
+
+	# Frontend estàtic (build Vite multi-pàgina servit per Apache)
+	handle {
+		encode zstd gzip
+
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@not_hashed {
+			not path /assets/*
+		}
+		header @not_hashed Cache-Control "no-cache"
+
+		reverse_proxy captionit-web:80
+	}
+}
+
+# Qualsevol altre Host al port local: 404.
+http://:8080 {
+	import local_headers
+	import log_local
+	respond "Not Found" 404
+}

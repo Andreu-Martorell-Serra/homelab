@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Crea directoris d'estat, espai de dades de FileBrowser i configuració inicial,
-# Homepage, AdGuard Home, Uptime Kuma i CaptionIt.
+# Caddy públic i caddy-local, Homepage, AdGuard Home, Uptime Kuma i CaptionIt.
 # Ús: sudo bash /opt/homelab/scripts/bootstrap-host.sh
 set -euo pipefail
 
@@ -52,6 +52,8 @@ fi
 install -d -m 755 "$STATE_DIR"
 install -d -m 755 "$STATE_DIR/caddy"
 install -d -m 750 "$STATE_DIR/caddy/data" "$STATE_DIR/caddy/config"
+install -d -m 755 "$STATE_DIR/caddy-local"
+install -d -m 750 "$STATE_DIR/caddy-local/data" "$STATE_DIR/caddy-local/config"
 install -d -m 700 -o "$PUID" -g "$PGID" \
     "$STATE_DIR/filebrowser" \
     "$STATE_DIR/filebrowser/db" \

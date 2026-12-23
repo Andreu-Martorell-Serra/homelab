@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Actualitza la IP pública a deSEC i/o DuckDNS (IPv4).
+# Actualitza la IP pública IPv4 a DuckDNS.
+# Llegeix el domini i el token de /etc/homelab/ddns.env (mai del repo).
 # Executat per homelab-ddns.timer o manualment. Ús: ddns-update.sh [--force]
 set -euo pipefail
 
@@ -14,9 +15,8 @@ set -a
 source "$ENV_FILE"
 set +a
 
-PROVIDER="${DDNS_PROVIDER:-both}"
 PUBLIC_IP_URL="${PUBLIC_IP_URL:-https://api.ipify.org}"
-STATE_DIR="/var/lib/homelab"
+STATE_DIR="${DDNS_STATE_DIR:-/var/lib/homelab}"
 STATE_FILE="${STATE_DIR}/last-public-ip"
 FORCE=0
 [[ "${1:-}" == "--force" ]] && FORCE=1
@@ -25,6 +25,23 @@ log() {
     logger -t homelab-ddns "$*" 2>/dev/null || true
     echo "$*"
 }
+
+: "${DUCKDNS_DOMAINS:?Falta DUCKDNS_DOMAINS a $ENV_FILE}"
+: "${DUCKDNS_TOKEN:?Falta DUCKDNS_TOKEN a $ENV_FILE}"
+if [[ "$DUCKDNS_DOMAINS" == CHANGE_ME* || "$DUCKDNS_TOKEN" == CHANGE_ME* ]]; then
+    log "ERROR: DUCKDNS_DOMAINS/DUCKDNS_TOKEN són placeholders a $ENV_FILE"
+    exit 1
+fi
+# Els noms de DuckDNS (sense .duckdns.org) i el token són segurs dins d'una
+# configuració de curl; evitem caràcters que trencarien el fitxer de config.
+if [[ ! "$DUCKDNS_DOMAINS" =~ ^[A-Za-z0-9,-]+$ ]]; then
+    log "ERROR: DUCKDNS_DOMAINS conté caràcters no permesos"
+    exit 1
+fi
+if [[ ! "$DUCKDNS_TOKEN" =~ ^[A-Za-z0-9-]+$ ]]; then
+    log "ERROR: DUCKDNS_TOKEN conté caràcters no permesos"
+    exit 1
+fi
 
 mkdir -p "$STATE_DIR"
 
@@ -39,30 +56,24 @@ if [[ "$OLD" == "$IP" && "$FORCE" -eq 0 ]]; then
     exit 0
 fi
 
-if [[ "$PROVIDER" == "desec" || "$PROVIDER" == "both" ]]; then
-    : "${DESEC_DOMAIN:?Falta DESEC_DOMAIN a $ENV_FILE}"
-    : "${DESEC_TOKEN:?Falta DESEC_TOKEN a $ENV_FILE}"
-    URL="${DESEC_UPDATE_URL:-https://update.dedyn.io/}"
-    RESP="$(curl -fsS --max-time 15 --user "${DESEC_DOMAIN}:${DESEC_TOKEN}" \
-        "${URL%/}/?hostname=${DESEC_DOMAIN}&myip=${IP}")"
-    if [[ "$RESP" != *good* ]]; then
-        log "ERROR deSEC per ${DESEC_DOMAIN}: $RESP"
-        exit 1
-    fi
-    log "deSEC actualitzat: ${DESEC_DOMAIN} -> ${IP} (${RESP})"
+# El token es passa a curl per stdin (--config -), no com a argument visible
+# a la llista de processos ni als logs.
+if ! RESP="$(curl -fsS --max-time 15 --config - <<EOF | tr -d '\r\n'
+url = "https://www.duckdns.org/update"
+get
+data-urlencode = "domains=${DUCKDNS_DOMAINS}"
+data-urlencode = "token=${DUCKDNS_TOKEN}"
+data-urlencode = "ip=${IP}"
+EOF
+)"; then
+    log "ERROR DuckDNS per ${DUCKDNS_DOMAINS}: no s'ha pogut contactar el servei"
+    exit 1
 fi
 
-if [[ "$PROVIDER" == "duckdns" || "$PROVIDER" == "both" ]]; then
-    : "${DUCKDNS_DOMAINS:?Falta DUCKDNS_DOMAINS a $ENV_FILE}"
-    : "${DUCKDNS_TOKEN:?Falta DUCKDNS_TOKEN a $ENV_FILE}"
-    RESP="$(curl -fsS --max-time 15 \
-        "https://www.duckdns.org/update?domains=${DUCKDNS_DOMAINS}&token=${DUCKDNS_TOKEN}&ip=${IP}" | tr -d '\r\n')"
-    if [[ "$RESP" != OK* ]]; then
-        log "ERROR DuckDNS per ${DUCKDNS_DOMAINS}: $RESP"
-        exit 1
-    fi
-    log "DuckDNS actualitzat: ${DUCKDNS_DOMAINS} -> ${IP} (${RESP})"
+if [[ "$RESP" != OK* ]]; then
+    log "ERROR DuckDNS per ${DUCKDNS_DOMAINS}: resposta inesperada '$RESP'"
+    exit 1
 fi
 
 echo "$IP" > "$STATE_FILE"
-log "IP pública actual: ${IP}"
+log "DuckDNS actualitzat: ${DUCKDNS_DOMAINS}.duckdns.org -> ${IP} (${RESP})"
