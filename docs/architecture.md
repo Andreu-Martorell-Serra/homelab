@@ -79,11 +79,11 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
   CGNAT) → TP-Link Archer AX10 / AX1500 (`192.0.2.10`, WAN `192.0.2.10`) →
   Raspberry Pi 5 (`192.0.2.10`, xarxa `192.0.2.10/24`).
 - **Port forwarding:** a l'HGU ja hi ha actives `Caddy-80` (`80/TCP` →
-  `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`). Queda
-  pendent, quan la Pi sigui física, la reserva DHCP de `192.0.2.10` a l'AX10
-  i reenviar-hi `80/tcp`, `443/tcp` i `443/udp` cap a `192.0.2.10`.
-  Recomanat: reservar `192.0.2.10` a l'HGU (o WAN estàtica a l'AX10) perquè
-  les regles no es trenquin si canvia la IP WAN de l'AX10.
+  `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`). La reserva
+  DHCP de `192.0.2.10` a l'HGU la fa l'usuari (pendent de confirmar que es
+  manté després de reiniciar l'AX10/HGU). Queda pendent, quan la Pi sigui
+  física, la reserva DHCP de `192.0.2.10` a l'AX10 i reenviar-hi `80/tcp`,
+  `443/tcp` i `443/udp` cap a `192.0.2.10`.
 - **IPv4 dinàmica:** si la IPv4 pública canvia, el timer DDNS manté
   `example.com` apuntant-hi.
 - **CGNAT:** no aplica ara mateix; la WAN de l'HGU coincideix amb la IP

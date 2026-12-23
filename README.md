@@ -41,7 +41,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Alertes d'Uptime Kuma | Gmail SMTP amb 2FA verificada activa; contrasenya d'aplicació "Homelab Uptime Kuma" creada i guardada al gestor de contrasenyes; configuració prevista a la UI: `smtp.gmail.com`, port `587` (STARTTLS), usuari i destinatari iguals a `ACME_EMAIL` | UI d'Uptime Kuma |
 | CaptionIt | Només LAN (`http://captionit.homelab:8080`), mateix origen `/api` + `/sse`; `basic_auth` + `rate_limit` a `caddy-local` (fins endureix RLS) | `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
-| CGNAT / doble NAT | **Resolt amb doble forwarding**: Movistar HGU `192.0.2.10` (WAN `203.0.113.81`, sense CGNAT) → TP-Link Archer AX10 `192.0.2.10` (WAN `192.0.2.10`) → Pi `192.0.2.10`; pendent només reserva DHCP i forwarding a l'AX10 | Router |
+| CGNAT / doble NAT | **Resolt amb doble forwarding**: Movistar HGU `192.0.2.10` (WAN `203.0.113.81`, sense CGNAT) → TP-Link Archer AX10 `192.0.2.10` (WAN `192.0.2.10`, reserva DHCP a l'HGU en curs per l'usuari) → Pi `192.0.2.10`; pendent només reserva DHCP i forwarding a l'AX10 | Router |
 
 Si el teu proveïdor et dona IPv4 dinàmica, el bloc IPv4 pública continua sent
 vàlid: cal actualitzar el DNS amb DDNS (inclòs) i Caddy renova/emissió els

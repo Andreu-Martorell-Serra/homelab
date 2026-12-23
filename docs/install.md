@@ -28,11 +28,12 @@ DOMAIN=example.com
    - El Movistar HGU (`192.0.2.10`, WAN `203.0.113.81`, PPPoE, sense CGNAT)
      ja té actives `Caddy-80` (`80/TCP` → `192.0.2.10`) i `Caddy-443`
      (`443/TCP+UDP` → `192.0.2.10`), on `192.0.2.10` és la WAN de l'AX10.
+   - La reserva DHCP de `192.0.2.10` (WAN de l'AX10) a l'HGU la fa l'usuari
+     (pendent de confirmar que es manté després de reiniciar l'AX10/HGU).
    - Queda pendent a l'AX10 (`192.0.2.10`, WAN `192.0.2.10`, LAN
      `192.0.2.10/24`): reenviar només `80/tcp`, `443/tcp` i `443/udp` cap a
      `192.0.2.10`. No reenviïs SSH, DNS, 8080, bases de dades ni altres
-     serveis. Recomanat fixar `192.0.2.10` a l'HGU (reserva DHCP o WAN
-     estàtica a l'AX10).
+     serveis.
 3. **DNS**:
    - El domini públic és `example.com` (DuckDNS, gratuït). No hi ha
      subdominis: només s'exposen les rutes `/files/`, `/barcodes/` i `/drawings/`
