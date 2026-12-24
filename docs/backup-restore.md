@@ -20,9 +20,12 @@
     `POSTGRES_CONTAINERS` de `backup.env`): `mysqldump --single-transaction
     --routines --triggers --events --all-databases` i `pg_dumpall --clean
     --if-exists` segons contenidors actius.
-  - Rutes crítiques del NAS que triïs (`CRITICAL_NAS_PATHS`, p. ex.
-    `/srv/nas/general/documents`). La microSD no pot contenir tot el NVMe (~500 GB); tria
-    carpetes crítiques o activa una còpia externa addicional.
+  - Rutes crítiques del NAS que triïs (`CRITICAL_NAS_PATHS`). **Per defecte és
+    buit i els fitxers de `/srv/nas` no es copien.** La microSD no pot contenir
+    tot el NVMe (~500 GB): tria carpetes crítiques existents (separades per
+    espais i sense espais als noms, p. ex. `/srv/nas/general/documents`) o
+    deixa-ho buit fins que decideixis quines carpetes crear a FileBrowser, o
+    activa una còpia externa addicional per als fitxers grans.
 - **Què NO es copia**: `/var/lib/docker` sencer (imatges es reconstrueixen),
   `/proc`, `/sys`, `/dev`, `/tmp`, `/mnt/backup-sd`, cau de restic, i els
   volums grans no crítics del NAS.

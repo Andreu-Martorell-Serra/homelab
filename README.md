@@ -4,18 +4,26 @@ Base declarativa (Docker Compose + Caddy + FileBrowser + Apache/Tomcat)
 per a una Raspberry Pi 5 (8 GB RAM), SSD NVMe d'uns 500 GB i microSD de 128 GB per a
 backups/recuperació. Tot el programari és gratuït i open source.
 
+> **Nou xat o assistent?** Llegeix primer [`AGENTS.md`](AGENTS.md): resumeix
+> l'estat actual, les regles de seguretat i el proper pas. El runbook operatiu
+> del 25/12/2026 és [`docs/pla-25-12.md`](docs/pla-25-12.md) i l'estat complet
+> de pendents és [`PENDENTS.md`](PENDENTS.md).
+
 > **Important:** els fitxers són plantilles llestes per adaptar. Tots els valors
 > que has de canviar són a `.env` (copia `.env.example` a `.env` al servidor) i
 > als llocs marcats amb `CHANGE_ME` o `example.com`. El domini públic real del
 > desplegament és `example.com` (DuckDNS).
 
-> **Estat:** els serveis del pla estan implementats al repositori
+> **Estat (24/12/2026):** els serveis del pla estan implementats al repositori
 > (Barcodes, DRAWINGS, CaptionIt, AdGuard Home, Uptime Kuma, Homepage i NAS).
 > El maquinari ja està complet (Pi 5 8 GB, font 27 W, caixa amb refrigeració
-> activa, SSD ~500 GB i HAT M.2 compatible), pendent de posar-lo en marxa el
-> 25/12/2026. El que falta és posar dominis/DNS, secrets reals, comptes i
-> activar perfils al servidor: tot el que queda pendent (tasques prèvies, proves
-> a la Pi i optimitzacions) és a [`PENDENTS.md`](PENDENTS.md).
+> activa, SSD ~500 GB i HAT M.2 compatible), amb la imatge gravada i verificada
+> a l'SSD; pendent d'engegar el 25/12/2026. El domini DuckDNS, els secrets
+> locals, la reserva `192.0.2.10` a l'HGU i el forwarding de l'HGU ja estan
+> fets. Només queda el desplegament a la Pi seguint `docs/pla-25-12.md`: reserva
+> DHCP `192.0.2.10` i forwarding a l'AX10, còpia de `.env`/secrets, seguretat,
+> TLS, serveis, backups i verificació. Tot el que queda pendent és a
+> [`PENDENTS.md`](PENDENTS.md).
 
 ## 0. Assumpcions i valors a inserir
 
@@ -38,10 +46,10 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Ports oberts a Internet | Només 80/tcp, 443/tcp, 443/udp (53 i 8080 mai!) | UFW + router |
 | AdGuard Home | DNS LAN a `LAN_IP:53` (tcp/udp) i panell només LAN a `http://adguard.homelab:8080` via `caddy-local` | `compose/adguard.yml`, `proxy/Caddyfile.local` |
 | Uptime Kuma / Homepage / CaptionIt | Només LAN via `caddy-local`, HTTP, amb `basic_auth` (CaptionIt també rate limit); **gens exposats a Internet** | `compose/monitoring.yml`, `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
-| Alertes d'Uptime Kuma | Gmail SMTP amb 2FA verificada activa; contrasenya d'aplicació "Homelab Uptime Kuma" creada i guardada al gestor de contrasenyes; configuració prevista a la UI: `smtp.gmail.com`, port `587` (STARTTLS), usuari i destinatari iguals a `ACME_EMAIL` | UI d'Uptime Kuma |
+| Alertes d'Uptime Kuma | Gmail SMTP amb 2FA verificada activa; contrasenya d'aplicació "Homelab Uptime Kuma" regenerada el 23/12/2026, al gestor de contrasenyes i a `CREDENCIALS.txt`; configuració prevista a la UI: `smtp.gmail.com`, port `587` (STARTTLS), usuari i destinatari iguals a `ACME_EMAIL` | UI d'Uptime Kuma |
 | CaptionIt | Només LAN (`http://captionit.homelab:8080`), mateix origen `/api` + `/sse`; `basic_auth` + `rate_limit` a `caddy-local` (fins endureix RLS) | `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
-| CGNAT / doble NAT | **Resolt amb doble forwarding**: Movistar HGU `192.0.2.10` (WAN `203.0.113.81`, sense CGNAT) → TP-Link Archer AX10 `192.0.2.10` (WAN `192.0.2.10`, reserva DHCP a l'HGU en curs per l'usuari) → Pi `192.0.2.10`; pendent només reserva DHCP i forwarding a l'AX10 | Router |
+| CGNAT / doble NAT | **Resolt amb doble forwarding**: Movistar HGU `192.0.2.10` (WAN `203.0.113.81`, sense CGNAT) → TP-Link Archer AX10 `192.0.2.10` (WAN `192.0.2.10`, reserva DHCP a l'HGU feta el 23/12) → Pi `192.0.2.10`; pendent només reserva DHCP i forwarding a l'AX10 | Router |
 
 Si el teu proveïdor et dona IPv4 dinàmica, el bloc IPv4 pública continua sent
 vàlid: cal actualitzar el DNS amb DDNS (inclòs) i Caddy renova/emissió els
@@ -250,7 +258,8 @@ homelab/
 ├── systemd/                      # Timers backups + DDNS + homelab-firewall
 ├── scripts/                      # Bootstrap, secrets, alta domini, backup, restore, check
 ├── backups/restic-excludes.txt
-├── docs/                         # Arquitectura, instal·lació, backups, checklist
+├── docs/                         # Arquitectura, pla 25/12, instal·lació, backups, checklist
+├── AGENTS.md                     # Guia de continuïtat per a un xat nou sense context
 ├── PENDENTS.md                   # Fitxer únic: tasques prèvies, pendents al servidor i optimitzacions
 └── .env.example
 ```
@@ -282,13 +291,15 @@ timers de DDNS i backups (`systemd/`).
 
 ## 5. Documentació
 
-- [`PENDENTS.md`](PENDENTS.md) — fitxer únic amb tot el que queda pendent: tasques prèvies, activació al servidor, proves a la Pi i optimitzacions.
-- [`docs/architecture.md`](docs/architecture.md) — flux de domini únic amb rutes públiques, DDNS DuckDNS, xarxes, disc i RAM, CGNAT.
-- [`docs/install.md`](docs/install.md) — pla per fases (NVMe, seguretat, Docker, proxy+TLS, projectes i FileBrowser).
-- [`docs/backup-restore.md`](docs/backup-restore.md) — restic a microSD, retenció i recuperació.
-- [`docs/checklist.md`](docs/checklist.md) — comprovacions de salut, logs, TLS, nou domini de client.
-- [`docs/new-client-domain.md`](docs/new-client-domain.md) — alta pas a pas d'un domini de client.
-- [`docs/projects-inventory.md`](docs/projects-inventory.md) — anàlisi dels projectes de `C:\GIT`.
+- [`AGENTS.md`](AGENTS.md) - **comença aquí si ets un assistent en un xat nou**: estat actual, regles i proper pas.
+- [`PENDENTS.md`](PENDENTS.md) - fitxer únic amb tot el que queda pendent: tasques prèvies, activació al servidor, proves a la Pi i optimitzacions.
+- [`docs/pla-25-12.md`](docs/pla-25-12.md) - runbook operatiu del 25/12/2026 en ordre exacte i amb comandes SSH.
+- [`docs/architecture.md`](docs/architecture.md) - flux de domini únic amb rutes públiques, DDNS DuckDNS, xarxes, disc i RAM, CGNAT.
+- [`docs/install.md`](docs/install.md) - pla per fases (NVMe, seguretat, Docker, proxy+TLS, projectes i FileBrowser).
+- [`docs/backup-restore.md`](docs/backup-restore.md) - restic a microSD, retenció, `CRITICAL_NAS_PATHS` i recuperació.
+- [`docs/checklist.md`](docs/checklist.md) - comprovacions de salut, logs, TLS, nou domini de client.
+- [`docs/new-client-domain.md`](docs/new-client-domain.md) - alta pas a pas d'un domini de client.
+- [`docs/projects-inventory.md`](docs/projects-inventory.md) - anàlisi dels projectes de `C:\GIT`.
 
 ## Verificacions fetes en generar aquests fitxers
 

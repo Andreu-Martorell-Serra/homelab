@@ -80,10 +80,9 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
   Raspberry Pi 5 (`192.0.2.10`, xarxa `192.0.2.10/24`).
 - **Port forwarding:** a l'HGU ja hi ha actives `Caddy-80` (`80/TCP` →
   `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`). La reserva
-  DHCP de `192.0.2.10` a l'HGU la fa l'usuari (pendent de confirmar que es
-  manté després de reiniciar l'AX10/HGU). Queda pendent, quan la Pi sigui
-  física, la reserva DHCP de `192.0.2.10` a l'AX10 i reenviar-hi `80/tcp`,
-  `443/tcp` i `443/udp` cap a `192.0.2.10`.
+  DHCP de `192.0.2.10` a l'HGU ja està feta (23/12/2026). Queda pendent,
+  quan la Pi sigui física, la reserva DHCP de `192.0.2.10` a l'AX10 i
+  reenviar-hi `80/tcp`, `443/tcp` i `443/udp` cap a `192.0.2.10`.
 - **IPv4 dinàmica:** si la IPv4 pública canvia, el timer DDNS manté
   `example.com` apuntant-hi.
 - **CGNAT:** no aplica ara mateix; la WAN de l'HGU coincideix amb la IP
@@ -258,9 +257,8 @@ Tots quatre es serveixen exclusivament per `caddy-local`
   breument (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
   consistent. Les alertes es configuren per Gmail SMTP des de la UI
   (`smtp.gmail.com`, port `587`, STARTTLS, usuari i destinatari iguals a
-  `ACME_EMAIL`); la contrasenya d'aplicació "Homelab Uptime Kuma" ja és al
-  gestor de contrasenyes i es desa a SQLite, mai al repo. Si la contrasenya es
-  va exposar en una captura, cal revocar-la i regenerar-ne una de nova.
+  `ACME_EMAIL`); la contrasenya d'aplicació "Homelab Uptime Kuma" regenerada
+  el 23/12/2026 és al gestor de contrasenyes i es desa a SQLite, mai al repo.
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`):
   `HOMEPAGE_ALLOWED_HOSTS` obligatori
   (`home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);

@@ -28,8 +28,8 @@ DOMAIN=example.com
    - El Movistar HGU (`192.0.2.10`, WAN `203.0.113.81`, PPPoE, sense CGNAT)
      ja té actives `Caddy-80` (`80/TCP` → `192.0.2.10`) i `Caddy-443`
      (`443/TCP+UDP` → `192.0.2.10`), on `192.0.2.10` és la WAN de l'AX10.
-   - La reserva DHCP de `192.0.2.10` (WAN de l'AX10) a l'HGU la fa l'usuari
-     (pendent de confirmar que es manté després de reiniciar l'AX10/HGU).
+   - La reserva DHCP de `192.0.2.10` (WAN de l'AX10) a l'HGU ja està feta
+     (23/12/2026).
    - Queda pendent a l'AX10 (`192.0.2.10`, WAN `192.0.2.10`, LAN
      `192.0.2.10/24`): reenviar només `80/tcp`, `443/tcp` i `443/udp` cap a
      `192.0.2.10`. No reenviïs SSH, DNS, 8080, bases de dades ni altres
@@ -448,12 +448,11 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      HTTPS públics de les rutes `/files/`, `/barcodes/`, `/drawings/` sota
      `example.com` (i dominis de clients actius).
    - Configura el canal de notificació (Gmail SMTP; 2FA verificada activa;
-     contrasenya d'aplicació "Homelab Uptime Kuma" ja creada i guardada al
-     gestor de contrasenyes; host `smtp.gmail.com`, port `587` amb STARTTLS,
-     usuari i destinatari iguals a `ACME_EMAIL`; si la contrasenya es va
-     exposar en una captura, cal revocar-la i regenerar-ne una de nova) i crea
-     una status page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la
-     contrasenya SMTP al repo.
+     contrasenya d'aplicació "Homelab Uptime Kuma" regenerada el 23/12/2026 i
+     guardada al gestor de contrasenyes; host `smtp.gmail.com`, port `587` amb
+     STARTTLS, usuari i destinatari iguals a `ACME_EMAIL`) i crea una status
+     page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la contrasenya
+     SMTP al repo.
    - Prova el login i les actualitzacions en temps real (WebSocket) a través de
      `caddy-local`.
 
