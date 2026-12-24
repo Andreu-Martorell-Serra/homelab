@@ -9,6 +9,12 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > del 25/12/2026 és [`docs/pla-25-12.md`](docs/pla-25-12.md) i l'estat complet
 > de pendents és [`PENDENTS.md`](PENDENTS.md).
 
+> **Objectiu de publicació:** poder fer públic aquest repositori com a
+> documentació i configuració reutilitzable, sense secrets ni detalls privats
+> de la xarxa domèstica. Encara no és llest per fer públic: consulta
+> [`docs/publicacio-i-acces.md`](docs/publicacio-i-acces.md) abans de canviar-ne
+> la visibilitat.
+
 > **Important:** els fitxers són plantilles llestes per adaptar. Tots els valors
 > que has de canviar són a `.env` (copia `.env.example` a `.env` al servidor) i
 > als llocs marcats amb `CHANGE_ME` o `example.com`. El domini públic real del
