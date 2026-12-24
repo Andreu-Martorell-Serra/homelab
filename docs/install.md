@@ -30,10 +30,12 @@ DOMAIN=example.com
      (`443/TCP+UDP` → `192.0.2.10`), on `192.0.2.10` és la WAN de l'AX10.
    - La reserva DHCP de `192.0.2.10` (WAN de l'AX10) a l'HGU ja està feta
      (23/12/2026).
-   - Queda pendent a l'AX10 (`192.0.2.10`, WAN `192.0.2.10`, LAN
-     `192.0.2.10/24`): reenviar només `80/tcp`, `443/tcp` i `443/udp` cap a
-     `192.0.2.10`. No reenviïs SSH, DNS, 8080, bases de dades ni altres
-     serveis.
+   - A l'AX10 (`192.0.2.10`, WAN `192.0.2.10`, LAN `192.0.2.10/24`) ja
+     hi ha actives des del 24/12/2026 `Caddy-80` (`80/TCP` → `192.0.2.10`) i
+     `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`). No reenviïs SSH, DNS, 8080,
+     bases de dades ni altres serveis.
+   - Pendent el 25/12: la reserva DHCP de `192.0.2.10` per a la MAC de la Pi
+     a l'AX10 (pas 1).
 3. **DNS**:
    - El domini públic és `example.com` (DuckDNS, gratuït). No hi ha
      subdominis: només s'exposen les rutes `/files/`, `/barcodes/` i `/drawings/`
@@ -285,8 +287,8 @@ DOMAIN=example.com
    que pot trigar uns minuts a la Pi i necessita Internet. Hauries de veure
    l'obtenció del certificat de `DOMAIN`. Cal que el registre DNS de DuckDNS ja
    apunti a la IP pública i que els ports 80/443 arribin a la Pi (el Movistar
-   HGU ja reenvia cap a l'AX10; queda pendent el forwarding de l'AX10 cap a la
-   Pi `192.0.2.10`).
+   HGU i l'AX10 ja reenvien cap a la Pi `192.0.2.10`; cal que la reserva DHCP
+   de la Pi a l'AX10 estigui feta).
 
 2. Comprovacions:
 

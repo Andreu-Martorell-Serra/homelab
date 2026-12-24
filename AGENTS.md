@@ -60,9 +60,11 @@
     23/12/2026.
   - Regles de forwarding **actives a l'HGU**: `Caddy-80` (`80/TCP` →
     `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`).
-  - **Pendent a l'AX10 (25/12):** reserva DHCP `192.0.2.10` per a la MAC de la
-    Pi i forwarding només de `80/tcp`, `443/tcp` i `443/udp` cap a
-    `192.0.2.10`.
+  - Regles de forwarding **actives a l'AX10** (24/12/2026): `Caddy-80`
+    (`80/TCP` → `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` →
+    `192.0.2.10`).
+  - **Pendent a l'AX10 (25/12):** només la reserva DHCP `192.0.2.10` per a
+    la MAC de la Pi.
 - **Domini i DDNS (Bloc 2, fet):** `example.com` apunta a
   `203.0.113.81` (comprovat; sense AAAA antic). El token DuckDNS és només a
   `.local-secrets/ddns.env` (local) i, al servidor, a `/etc/homelab/ddns.env`
@@ -85,8 +87,8 @@
 
 1. **25/12/2026 — posar la Pi en marxa:** seguir [`docs/pla-25-12.md`](docs/pla-25-12.md)
    des de la Fase 1.
-   - Reserva DHCP `192.0.2.10` → MAC de la Pi a l'AX10.
-   - Forwarding a l'AX10: `80/tcp`, `443/tcp`, `443/udp` → `192.0.2.10`.
+   - Reserva DHCP `192.0.2.10` → MAC de la Pi a l'AX10 (únic pas de router
+     pendent; el forwarding HGU i AX10 ja és actiu).
    - Fases 2–9 del runbook: repo i Docker, secrets, seguretat host, TLS,
      apps, AdGuard/Uptime Kuma/Homepage, microSD de backups, verificació i
      reinici complet.
@@ -108,7 +110,7 @@ Internet
   └─ Movistar HGU GPT-2742GX4X5v6 · 192.0.2.10 · WAN 203.0.113.81 (PPPoE, sense CGNAT)
        │  ACTIU: 80/tcp, 443/tcp, 443/udp → 192.0.2.10 (WAN de l'AX10, reservada a l'HGU)
        └─ TP-Link Archer AX10 / AX1500 · 192.0.2.10 · WAN 192.0.2.10
-            │  PENDENT: 80/tcp, 443/tcp, 443/udp → 192.0.2.10
+            │  ACTIU: 80/tcp, 443/tcp, 443/udp → 192.0.2.10
             └─ Raspberry Pi 5 · 192.0.2.10 (reserva DHCP PENDENT amb la MAC)
 ```
 
@@ -229,9 +231,10 @@ git status --short
 2. Comprovar `git status --short` i `git log -3 --oneline` (hauria d'estar net i
    actualitzat a `origin/main`).
 3. Si és 25/12/2026 o posterior i l'usuari ja té la Pi física, començar per la
-   **Fase 1 del runbook** i després la Fase 4 (reserva DHCP i forwarding a
-   l'AX10). Si encara no, no engegar la Pi: fer només tasques de documentació,
-   revisió o decisió de `CRITICAL_NAS_PATHS` / `backup.env`.
+   **Fase 1 del runbook** (reserva DHCP `192.0.2.10` → MAC de la Pi a l'AX10;
+   el forwarding ja és actiu) i després la resta de fases. Si encara no, no
+   engegar la Pi: fer només tasques de documentació, revisió o decisió de
+   `CRITICAL_NAS_PATHS` / `backup.env`.
 4. Durant el desplegament, demanar a l'usuari els resultats reals de les
    comprovacions, actualitzar `PENDENTS.md` i la documentació, i no inventar
    proves no executades.

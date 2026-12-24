@@ -19,18 +19,18 @@ backups/recuperació. Tot el programari és gratuït i open source.
 > El maquinari ja està complet (Pi 5 8 GB, font 27 W, caixa amb refrigeració
 > activa, SSD ~500 GB i HAT M.2 compatible), amb la imatge gravada i verificada
 > a l'SSD; pendent d'engegar el 25/12/2026. El domini DuckDNS, els secrets
-> locals, la reserva `192.0.2.10` a l'HGU i el forwarding de l'HGU ja estan
-> fets. Només queda el desplegament a la Pi seguint `docs/pla-25-12.md`: reserva
-> DHCP `192.0.2.10` i forwarding a l'AX10, còpia de `.env`/secrets, seguretat,
-> TLS, serveis, backups i verificació. Tot el que queda pendent és a
-> [`PENDENTS.md`](PENDENTS.md).
+> locals, la reserva `192.0.2.10` a l'HGU i el forwarding de l'HGU i de
+> l'AX10 (24/12/2026) ja estan fets. Només queda el desplegament a la Pi
+> seguint `docs/pla-25-12.md`: reserva DHCP `192.0.2.10` → MAC de la Pi a
+> l'AX10, còpia de `.env`/secrets, seguretat, TLS, serveis, backups i
+> verificació. Tot el que queda pendent és a [`PENDENTS.md`](PENDENTS.md).
 
 ## 0. Assumpcions i valors a inserir
 
 | Variable / assumpte | Valor assumit | On es canvia |
 | --- | --- | --- |
 | Sistema operatiu | Raspberry Pi OS Lite 64-bit (Bookworm/Trixie) — [descàrrega oficial](https://www.raspberrypi.com/software/operating-systems/) i [Raspberry Pi Imager](https://www.raspberrypi.com/software/) | Instal·lació |
-| Accés públic | IPv4 pública + doble port forwarding 80/443/tcp i 443/udp (Movistar HGU → AX10 → Pi; HGU ja configurat, pendent forwarding a l'AX10) | Router |
+| Accés públic | IPv4 pública + doble port forwarding 80/443/tcp i 443/udp (Movistar HGU → AX10 → Pi; HGU i AX10 ja configurats; pendent reserva DHCP de la Pi) | Router |
 | IP local de la Pi | `192.0.2.10` (reserva DHCP a l'AX10; pendent MAC de la Pi) | Router / `LAN_CIDR` |
 | Interfície LAN | `end0` (Pi 5; comprova-ho amb `ip -br link`) | `.env` (`LAN_IFACE`) |
 | Xarxa local | `192.0.2.10/24` | `.env` (`LAN_CIDR`) |
@@ -49,7 +49,7 @@ backups/recuperació. Tot el programari és gratuït i open source.
 | Alertes d'Uptime Kuma | Gmail SMTP amb 2FA verificada activa; contrasenya d'aplicació "Homelab Uptime Kuma" regenerada el 23/12/2026, al gestor de contrasenyes i a `CREDENCIALS.txt`; configuració prevista a la UI: `smtp.gmail.com`, port `587` (STARTTLS), usuari i destinatari iguals a `ACME_EMAIL` | UI d'Uptime Kuma |
 | CaptionIt | Només LAN (`http://captionit.homelab:8080`), mateix origen `/api` + `/sse`; `basic_auth` + `rate_limit` a `caddy-local` (fins endureix RLS) | `compose/apps/captionit.yml`, `proxy/Caddyfile.local` |
 | SSH | Només claus, només des de LAN (recomanat) | `security/ssh/` + UFW |
-| CGNAT / doble NAT | **Resolt amb doble forwarding**: Movistar HGU `192.0.2.10` (WAN `203.0.113.81`, sense CGNAT) → TP-Link Archer AX10 `192.0.2.10` (WAN `192.0.2.10`, reserva DHCP a l'HGU feta el 23/12) → Pi `192.0.2.10`; pendent només reserva DHCP i forwarding a l'AX10 | Router |
+| CGNAT / doble NAT | **Resolt amb doble forwarding**: Movistar HGU `192.0.2.10` (WAN `203.0.113.81`, sense CGNAT) → TP-Link Archer AX10 `192.0.2.10` (WAN `192.0.2.10`, reserva DHCP a l'HGU feta el 23/12) → Pi `192.0.2.10`; forwarding actiu a l'HGU i a l'AX10 (24/12); pendent només la reserva DHCP de la Pi a l'AX10 | Router |
 
 Si el teu proveïdor et dona IPv4 dinàmica, el bloc IPv4 pública continua sent
 vàlid: cal actualitzar el DNS amb DDNS (inclòs) i Caddy renova/emissió els
