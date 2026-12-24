@@ -75,6 +75,11 @@
   `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=end0`,
   `COMPOSE_PROFILES=apps`. Els secrets i el `.env` real encara no són a la Pi:
   es copien a la Fase 2 del runbook.
+- **Backups restic:** `scripts/backup.sh` i `scripts/backup.env.example`
+  inclouen **rotació automàtica progressiva per espai** a `/mnt/backup-sd`
+  (nivells normal → estricte → mínim, amb `--keep-last >= 1`, verificació de
+  l'últim snapshot i `SPACE_PRUNE_DRY_RUN` configurable). `CRITICAL_NAS_PATHS`
+  queda **buit** fins que es creïn carpetes a FileBrowser. Vegeu §6.
 
 ### Pendent
 
@@ -85,10 +90,12 @@
    - Fases 2–9 del runbook: repo i Docker, secrets, seguretat host, TLS,
      apps, AdGuard/Uptime Kuma/Homepage, microSD de backups, verificació i
      reinici complet.
-2. **Decisió opcional `CRITICAL_NAS_PATHS` (Fase 8):** per defecte és buit i els
-   fitxers de `/srv/nas` **no** es copien. La microSD no pot contenir tot el NAS;
-   cal triar carpetes crítiques existents (separades per espais, sense espais
-   als noms) o deixar-ho buit i afegir-les més endavant. Vegeu §6.
+2. **Decisió `CRITICAL_NAS_PATHS` (Fase 8):** de moment queda **buit** perquè
+   encara no hi ha dades pujades al NAS; els fitxers de `/srv/nas` **no** es
+   copien. Quan es creïn carpetes a FileBrowser, afegir-hi només les crítiques
+   (la primera candidata és `/srv/nas/general/documents`; després carpetes de
+   clients/projectes petits). Mantenir `SPACE_PRUNE_ENABLED=1` amb els llindars
+   per defecte. Vegeu §6.
 3. **Post-desplegament:** actualitzar `PENDENTS.md` amb resultats reals, proves
    de backup/restore, publicar enllaços públics `/files/`, `/barcodes/`,
    `/drawings/` als repositoris/perfil/portafoli i opcionalment CI/CD.
@@ -145,24 +152,55 @@ Internet
 - Si algun secret s'exposa accidentalment al xat, avisar l'usuari perquè el
   revoqui/regeneri i actualitzi el gestor de contrasenyes i `CREDENCIALS.txt`.
 
-## 6. `CRITICAL_NAS_PATHS` (punt opcional de la Fase 8)
+## 6. Backups: `CRITICAL_NAS_PATHS` i rotació per espai
+
+### 6.1 `CRITICAL_NAS_PATHS`
 
 - És una variable de `/etc/homelab/backup.env` (plantilla:
   `scripts/backup.env.example`) que llegeix `scripts/backup.sh`.
-- **Per defecte és buida i `/srv/nas` no es copia.** restic sí que copia
+- **De moment queda buida (`CRITICAL_NAS_PATHS=""`) i `/srv/nas` no es copia**,
+  perquè encara no hi ha dades pujades al NAS. restic sí que copia
   `/opt/homelab`, `/srv/homelab`, `/etc/homelab`, configuració de seguretat,
   `/etc/fstab` i els dumps SQL de MySQL/PostgreSQL.
-- Els fitxers que es pugin a FileBrowser viuen a `/srv/nas/general` i
-  `/srv/nas/clients`; sense afegir-los a `CRITICAL_NAS_PATHS` no són al backup.
-- La microSD de 128 GB no pot contenir tot el NVMe (~500 GB). Cal triar només
-  carpetes crítiques (no mitjans grans) i vigilar l'espai amb
-  `df -h /mnt/backup-sd` i `restic stats`.
+- Els fitxers que es pugin a FileBrowser viuran a `/srv/nas/general` i
+  `/srv/nas/clients`. Quan es creïn carpetes, afegir-hi **només** les crítiques
+  o projectes petits existents; la primera candidata és
+  `/srv/nas/general/documents`. No inventar rutes que no existeixin.
+- La microSD de 128 GB no pot contenir tot el NVMe (~500 GB). Cal vigilar
+  l'espai amb `df -h /mnt/backup-sd` i `restic stats`.
 - Format: rutes existents separades per espais, sense espais als noms. Exemple:
   `CRITICAL_NAS_PATHS="/srv/nas/general/documents /srv/nas/clients/acme"`.
   Si una ruta no existeix, el backup avisa i la omet.
-- Si encara no hi ha carpetes, deixar-ho buit (`CRITICAL_NAS_PATHS=""`) i
-  afegir-les quan es creïn a FileBrowser. `restore.sh` inclou `/srv/nas` només
-  si el snapshot conté alguna ruta crítica del NAS.
+- `restore.sh` inclou `/srv/nas` només si el snapshot conté alguna ruta crítica
+  del NAS.
+
+### 6.2 Rotació automàtica per espai (`/mnt/backup-sd`)
+
+- Configurada a `scripts/backup.env.example` i implementada a
+  `scripts/backup.sh`; s'executa **abans de cada backup**.
+- **Llindars:** `SPACE_PRUNE_USED_PCT=85` (ús >= 85 %) o
+  `SPACE_PRUNE_MIN_FREE_MB=10240` (menys de 10 GiB lliures). Si es compleix
+  qualsevol dels dos, s'activa la rotació progressiva:
+  1. **Nivell 1:** retenció normal (`RETENTION_DAILY=7`, `WEEKLY=4`,
+     `MONTHLY=3`).
+  2. **Nivell 2:** retenció estricta (`SPACE_PRUNE_STRICT_DAILY=3`,
+     `WEEKLY=2`, `MONTHLY=1`) si l'espai continua baix.
+  3. **Nivell 3:** retenció mínima (`--keep-last SPACE_PRUNE_MIN_KEEP=1`) si
+     encara continua baix.
+- **Seguretat obligatòria:** totes les retencions porten `--keep-last >= 1`
+  (mai s'esborra l'últim snapshot), `--tag homelab --group-by host`, lock propi
+  de restic dins del `flock` del script, comprovació prèvia que l'últim
+  snapshot és llegible i verificació posterior que en queda almenys un de
+  llegible; si falla, el backup s'atura amb error. El `restic check` mensual es
+  manté.
+- **Logs:** cada avís d'espai baix, nivell aplicat, espai recuperat i error
+  queda a `journalctl -u homelab-backup` / syslog (`logger`).
+- **Dry-run:** `SPACE_PRUNE_DRY_RUN=1` no esborra res ni fa `prune`; registra
+  què faria la rotació per espai (nivell 1) i la retenció setmanal. Útil per
+  provar els llindars a la Pi.
+- Si després del nivell 3 l'espai continua baix, el log ho avisa; cal alliberar
+  espai manualment, reduir `CRITICAL_NAS_PATHS` o ampliar el destí.
+- Detall complet del flux i recuperació a `docs/backup-restore.md`.
 
 ## 7. Validacions abans de commit
 

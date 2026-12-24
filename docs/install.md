@@ -522,7 +522,8 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    sudo cp /opt/homelab/scripts/backup.env.example /etc/homelab/backup.env
    sudo chmod 600 /etc/homelab/backup.env && sudo nano /etc/homelab/backup.env
    # Revisa MYSQL_CONTAINERS, POSTGRES_CONTAINERS (homelab-captionit-db),
-   # STOP_UPTIME_KUMA_FOR_BACKUP=1 i CRITICAL_NAS_PATHS
+   # STOP_UPTIME_KUMA_FOR_BACKUP=1, CRITICAL_NAS_PATHS (buit fins que hi hagi
+   # carpetes al NAS) i els llindars SPACE_PRUNE_* (rotació per espai)
    sudo bash /opt/homelab/scripts/init-backup-target.sh
    sudo cp /opt/homelab/systemd/homelab-backup.* /etc/systemd/system/
    sudo cp /opt/homelab/systemd/homelab-firewall.service /etc/systemd/system/ 2>/dev/null || true
@@ -534,8 +535,13 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    El backup fa `mysqldump` de DRAWINGS, `pg_dumpall --clean --if-exists` de
    CaptionIt, atura breument FileBrowser i Uptime Kuma per copiar les seves BD
    (bbolt/SQLite) de forma consistent i exclou les dades crues de
-   `${STATE_DIR}/drawings/mysql` i `${STATE_DIR}/captionit/postgres`. Detall i
-   recuperació a [`docs/backup-restore.md`](backup-restore.md).
+   `${STATE_DIR}/drawings/mysql` i `${STATE_DIR}/captionit/postgres`. Abans de
+   cada còpia comprova l'espai de `/mnt/backup-sd` i, si supera els llindars
+   (`SPACE_PRUNE_USED_PCT` o `SPACE_PRUNE_MIN_FREE_MB`), aplica la rotació
+   progressiva normal → estricta → mínima amb `restic forget + prune`, sempre
+   conservant com a mínim l'últim snapshot verificat; `SPACE_PRUNE_DRY_RUN=1`
+   permet provar-ho sense esborrar res. Detall i recuperació a
+   [`docs/backup-restore.md`](backup-restore.md).
 
 3. **Comprovació final global**:
 

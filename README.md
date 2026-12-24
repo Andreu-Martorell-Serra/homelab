@@ -296,7 +296,7 @@ timers de DDNS i backups (`systemd/`).
 - [`docs/pla-25-12.md`](docs/pla-25-12.md) - runbook operatiu del 25/12/2026 en ordre exacte i amb comandes SSH.
 - [`docs/architecture.md`](docs/architecture.md) - flux de domini únic amb rutes públiques, DDNS DuckDNS, xarxes, disc i RAM, CGNAT.
 - [`docs/install.md`](docs/install.md) - pla per fases (NVMe, seguretat, Docker, proxy+TLS, projectes i FileBrowser).
-- [`docs/backup-restore.md`](docs/backup-restore.md) - restic a microSD, retenció, `CRITICAL_NAS_PATHS` i recuperació.
+- [`docs/backup-restore.md`](docs/backup-restore.md) - restic a microSD, retenció, rotació automàtica per espai, `CRITICAL_NAS_PATHS` i recuperació.
 - [`docs/checklist.md`](docs/checklist.md) - comprovacions de salut, logs, TLS, nou domini de client.
 - [`docs/new-client-domain.md`](docs/new-client-domain.md) - alta pas a pas d'un domini de client.
 - [`docs/projects-inventory.md`](docs/projects-inventory.md) - anàlisi dels projectes de `C:\GIT`.

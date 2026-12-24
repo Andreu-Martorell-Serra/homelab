@@ -29,7 +29,31 @@
 - **Què NO es copia**: `/var/lib/docker` sencer (imatges es reconstrueixen),
   `/proc`, `/sys`, `/dev`, `/tmp`, `/mnt/backup-sd`, cau de restic, i els
   volums grans no crítics del NAS.
-- **Retenció**: diària 7, setmanal 4, mensual 3; `--prune` setmanal.
+- **Retenció normal**: diària 7, setmanal 4, mensual 3; `--prune` setmanal.
+- **Rotació automàtica per espai** (configurable a `/etc/homelab/backup.env`):
+  abans de cada backup es consulta l'espai de `/mnt/backup-sd`. Si l'ús arriba
+  a `SPACE_PRUNE_USED_PCT` (85 % per defecte) **o** queden menys de
+  `SPACE_PRUNE_MIN_FREE_MB` MiB lliures (10240 per defecte), s'executa
+  `restic forget + prune` de forma progressiva:
+  1. **Nivell 1 — retenció normal** (`RETENTION_DAILY`/`WEEKLY`/`MONTHLY`).
+  2. **Nivell 2 — retenció estricta** (`SPACE_PRUNE_STRICT_DAILY=3`,
+     `SPACE_PRUNE_STRICT_WEEKLY=2`, `SPACE_PRUNE_STRICT_MONTHLY=1`) si continua
+     baix.
+  3. **Nivell 3 — retenció mínima** (`--keep-last SPACE_PRUNE_MIN_KEEP`, per
+     defecte `1`) si encara continua baix.
+  - **Seguretat:** totes les ordres de retenció inclouen `--keep-last 1` (o el
+    mínim configurat, sempre `>= 1`), s'executen amb el lock propi de restic i
+    amb el `flock` del script; abans de rotar es comprova que l'últim snapshot
+    és llegible i després es verifica que en queda almenys un de vàlid. Si la
+    comprovació falla, el backup s'atura amb error. El `restic check` mensual
+    continua verificant la integritat completa del repo.
+  - Si les retencions apliquen `--tag homelab --group-by host`, perquè les
+    polítiques es calculin sobre tots els backups del homelab encara que canviï
+    `CRITICAL_NAS_PATHS`.
+  - **Dry-run:** `SPACE_PRUNE_DRY_RUN=1` registra què faria la rotació (nivell 1)
+    i la retenció setmanal sense esborrar res ni executar `prune`.
+  - Els avisos d'espai baix, cada nivell aplicat i l'espai recuperat queden al
+    log (`journalctl -u homelab-backup` / syslog amb `logger`).
 - **Xifrat**: restic AES-256; la contrasenya és a `/etc/homelab/restic-password`
   (`chmod 600`) i **has de guardar una còpia fora de la Pi** (gestor de
   contrasenyes o paper en lloc segur). Aquesta contrasenya s'exclou del backup
@@ -63,24 +87,32 @@ d'escriptura.
 ## Script `backup.sh` (resum del flux)
 
 1. Comprova que `/mnt/backup-sd` és un punt de muntatge real (no un directori
-   buit a NVMe) i que queda espai lliure.
-2. Crea els dumps SQL a `/var/backups/homelab/dumps/<timestamp>`.
+   buit a NVMe), el repo restic està inicialitzat i hi ha `flock` per evitar
+   execucions simultànies (a més del lock de restic).
+2. Comprova l'espai de `/mnt/backup-sd` i, si supera els llindars, executa la
+   **rotació progressiva per espai** (nivell 1 normal → nivell 2 estricte →
+   nivell 3 mínim) abans de la còpia nova, amb verificació que queda almenys
+   un snapshot llegible. Si `SPACE_PRUNE_DRY_RUN=1`, només ho registra.
+3. Crea els dumps SQL a `/var/backups/homelab/dumps/<timestamp>`.
    - MySQL: executa `mysqldump` dins del contenidor MySQL si està corrent.
    - PostgreSQL: `pg_dumpall --clean --if-exists` per cada contenidor llistat a
      `POSTGRES_CONTAINERS` (per defecte `homelab-captionit-db`).
    - Els dumps tenen permisos `600`.
-3. Atura breument FileBrowser (si està corrent i `STOP_FILEBROWSER_FOR_BACKUP=1`)
+4. Atura breument FileBrowser (si està corrent i `STOP_FILEBROWSER_FOR_BACKUP=1`)
    per copiar `filebrowser.db` de forma consistent, i Uptime Kuma (si està
    corrent i `STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
    consistent; els torna a engegar tan aviat com acaba la còpia.
-4. Executa `restic backup` amb les rutes i exclusions definides (exclou les
+5. Executa `restic backup` amb les rutes i exclusions definides (exclou les
    dades crues de MySQL/PostgreSQL, la contrasenya de restic i el directori de
    dumps dins de `/srv/homelab`; els dumps sí que s'inclouen des de
-   `/var/backups/homelab/dumps`).
-5. Un cop per setmana (controlat per estat a `/var/lib/homelab`) executa
-   `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune`.
-6. Un cop al mes executa `restic check` (llegeix i verifica la integritat).
-7. Escriu un resum a syslog/journal (`logger`).
+   `/var/backups/homelab/dumps`). Si després del backup l'espai continua baix,
+   ho registra com a avís per a la propera execució.
+6. Un cop per setmana (controlat per estat a `/var/lib/homelab`) executa
+   `restic forget --tag homelab --group-by host --keep-daily 7 --keep-weekly 4
+   --keep-monthly 3 --keep-last 1 --prune`, excepte si la rotació per espai ja
+   ha executat `prune` en aquesta mateixa execució. En dry-run només ho mostra.
+7. Un cop al mes executa `restic check` (llegeix i verifica la integritat).
+8. Escriu un resum a syslog/journal (`logger`).
 
 Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
 
@@ -92,7 +124,11 @@ Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
   afegeix un segon repositori restic (p. ex. `restic copy`).
 - No facis servir la SD com a swap ni per a logs; només per al repo restic.
 - Vigila l'ocupació: `restic stats --mode raw-data`, `df -h /mnt/backup-sd`.
-  Si s'omple, baixa la retenció o exclou carpetes grans del NAS.
+  La rotació per espai allibera snapshots antics segons els llindars, però si
+  l'espai continua just, baixa la retenció, exclou carpetes grans del NAS o
+  fes servir una SD més gran. Per provar els llindars sense esborrar res, posa
+  `SPACE_PRUNE_DRY_RUN=1` a `/etc/homelab/backup.env` i executa
+  `sudo systemctl start homelab-backup.service` i revisa el journal.
 - Substitueix la SD cada pocs anys o si `dmesg` mostra errors d'I/O.
 - Fes un **test de restauració** periòdic (trimestral) en un directori temporal.
 

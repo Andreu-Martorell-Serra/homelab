@@ -194,7 +194,7 @@
 | Freqüència | Tasca |
 | --- | --- |
 | Diària (automàtic) | Backup restic, DDNS, renovació TLS |
-| Setmanal | Revisar `healthcheck.sh`, logs, espai a SD/NVMe, `restic forget --prune` |
+| Setmanal | Revisar `healthcheck.sh`, logs (inclosos avisos de rotació per espai), espai a SD/NVMe, `restic forget --prune` |
 | Mensual | `apt upgrade`, `docker compose pull && up -d`, `restic check`, revisar usuaris |
 | Trimestral | Test de restauració, revisar retenció, còpia offsite, rotació de logs |
 | Anual | Revisar contrasenyes/secrets, actualitzar imatges base, revisar pla de recuperació |
