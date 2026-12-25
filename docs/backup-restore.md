@@ -206,10 +206,10 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
    # MySQL DRAWINGS (--all-databases)
    cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
      docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
-   # PostgreSQL CaptionIt: atura PostgREST/SSE mentre importes (el dump és
+   # PostgreSQL CaptionIt: atura l'API/web mentre importes (el dump és
    # --clean --if-exists: rols, esquema i dades; els avisos benignes de
    # DROP/CREATE del rol 'postgres' són normals)
-   docker compose stop captionit-postgrest captionit-sse || true
+   docker compose stop captionit-api captionit-web || true
    cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-captionit-db.sql | \
      docker compose exec -T captionit-db psql -U postgres -d postgres
    docker compose up -d
@@ -244,11 +244,11 @@ ls -1 /var/backups/homelab/dumps/ | tail
 # MySQL DRAWINGS
 cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
   docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
-# PostgreSQL CaptionIt (atura abans PostgREST/SSE)
-docker compose stop captionit-postgrest captionit-sse || true
+# PostgreSQL CaptionIt (atura abans l'API)
+docker compose stop captionit-api captionit-web || true
 cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-captionit-db.sql | \
   docker compose exec -T captionit-db psql -U postgres -d postgres
-docker compose up -d captionit-postgrest captionit-sse
+docker compose up -d captionit-api captionit-web
 # Uptime Kuma / FileBrowser: atura el contenidor, copia el fitxer de
 # ${STATE_DIR}/... restaurat i torna'l a engegar (mai copiar en calent).
 ```

@@ -1,12 +1,15 @@
-# Domini únic del homelab: només tres rutes públiques.
+# Domini únic del homelab: només quatre rutes públiques.
 #
 #   https://{$DOMAIN}/files/     -> FileBrowser (baseURL /files)
 #   https://{$DOMAIN}/barcodes/  -> Barcodes (imatge amb rutes /barcodes)
 #   https://{$DOMAIN}/drawings/  -> DRAWINGS (imatge amb prefix /drawings)
+#   https://{$DOMAIN}/captionit/ -> CaptionIt (web + API Java/Spring Boot)
 #
-# La resta de rutes del domini retornen 404. AdGuard Home, Uptime Kuma,
-# Homepage i CaptionIt NO es publiquen aquí: viuen a proxy/Caddyfile.local
-# (caddy-local, només LAN_IP:8080).
+# La resta de rutes del domini retornen 404. AdGuard Home, Uptime Kuma i
+# Homepage NO es publiquen aquí: viuen a proxy/Caddyfile.local
+# (caddy-local, només LAN_IP:8080). CaptionIt ja no depèn de PostgREST ni del
+# SSE Node: el seu backend propi autentica cada jugador amb cookie HttpOnly i
+# filtra els esdeveniments SSE per sala.
 # Els dominis de clients (si n'hi ha) es continuen afegint com a fitxers
 # independents a proxy/sites/60-client-*.caddy.
 
@@ -15,6 +18,17 @@
 	import log_common
 
 	header X-Robots-Tag "noindex, nofollow"
+
+	# Límit genèric per IP per a tot el domini públic. L'API de CaptionIt hi
+	# afegeix els seus propis límits més estrictes (600/min general i 60/min
+	# per crear sala o unir-s'hi).
+	rate_limit {
+		zone public_domain {
+			key {remote_host}
+			events 600
+			window 1m
+		}
+	}
 
 	# --- FileBrowser ---
 	# settings.json té baseURL=/files, així que el frontend genera els enllaços
@@ -47,6 +61,39 @@
 		reverse_proxy drawings-app:8080 {
 			header_up X-Forwarded-Prefix /drawings
 		}
+	}
+
+	# --- CaptionIt ---
+	# Ruta pública sota /captionit/. L'API conserva el context-path
+	# /captionit (el backend escolta /captionit/api/*) i el frontend estàtic
+	# rep la petició sense el prefix /captionit, tal com espera Apache.
+	redir /captionit /captionit/ 308
+
+	# API + SSE: sense compressió i amb flush immediat per als esdeveniments.
+	handle /captionit/api/* {
+		reverse_proxy captionit-api:8080 {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+
+	# Frontend estàtic (build Vite multi-pàgina servit per Apache)
+	handle_path /captionit/* {
+		encode zstd gzip
+
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data: https://api.memegen.link https://cdn.memegen.link https://memegen.link; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Frame-Options "DENY"
+		}
+
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@not_hashed {
+			not path /assets/*
+		}
+		header @not_hashed Cache-Control "no-cache"
+
+		reverse_proxy captionit-web:80
 	}
 
 	# Qualsevol altra ruta del domini: no s'exposa res més.

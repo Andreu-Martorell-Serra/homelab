@@ -10,6 +10,7 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy públic (con
                                               ├─ /files/    → filebrowser:8080 (baseURL /files)
                                               ├─ /barcodes/ → barcodes:8080 (imatge prefixada)
                                               ├─ /drawings/ → drawings-app:8080 (X-Forwarded-Prefix)
+                                              ├─ /captionit/ → web estàtica + captionit-api:8080 (/api/*)
                                               ├─ /cliente…  → fitxers .caddy de clients
                                               └─ resta      → 404
 
@@ -17,7 +18,7 @@ Client LAN ──HTTP──► LAN_IP:8080 ──► caddy-local (només LAN, se
                                      ├─ adguard.homelab   → adguard:3000
                                      ├─ uptime.homelab    → uptime-kuma:3001 (basic_auth)
                                      ├─ home.homelab      → homepage:3000 (basic_auth)
-                                     ├─ captionit.homelab → web / postgrest:3000 / sse:3001
+                                     ├─ captionit.homelab → redir 308 a https://DOMAIN/captionit/
                                      └─ qualsevol altre Host → 404
 
 Client (DNS, només LAN) ──► AdGuard :53 (LAN_IP) ──► upstream DNS (dns_egress)
@@ -32,8 +33,10 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
    - `https://example.com/files/` → FileBrowser
    - `https://example.com/barcodes/` → Barcodes
    - `https://example.com/drawings/` → DRAWINGS
-   - qualsevol altra ruta (incloent `/`, `/files`, `/barcodes`, `/drawings` sense
-     barra final té una redirecció 308 a la forma amb `/`) retorna **404**.
+   - `https://example.com/captionit/` → CaptionIt (web + API Java)
+   - qualsevol altra ruta (incloent `/`, `/api/`, `/postgrest/`, `/sse/` i les
+     formes sense barra final, que redirigeixen 308 a la forma amb `/`) retorna
+     **404**.
 2. **DDNS DuckDNS**: `scripts/ddns-update.sh` + `systemd/homelab-ddns.timer`
    consulten la IP pública i actualitzen el registre `A` de
    `example.com`. El domini (sense `.duckdns.org`) i el token es
@@ -41,14 +44,15 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
    `.env`. A Windows/proves locals hi ha una còpia a `.local-secrets/ddns.env`
    (ignorada per Git). Caddy emet i renova el certificat Let's Encrypt per
    HTTP-01 (cal port 80 obert i DNS apuntant a la IP pública).
-3. **Panells només LAN**: AdGuard Home, Uptime Kuma, Homepage i CaptionIt no
-   tenen cap ruta al Caddy públic. Els serveix `caddy-local`
-   (`proxy/Caddyfile.local`) escoltant només `${LAN_IP}:8080` en HTTP pla,
-   sense ACME ni sortida a Internet. Els noms locals (`adguard.homelab`,
-   `uptime.homelab`, `home.homelab`, `captionit.homelab`) s'han de resoldre a
-   `LAN_IP` a la xarxa local (realscriptura DNS a AdGuard Home, router o
-   `/etc/hosts`). Per a accés remot cal un túnel SSH o una VPN, que no formen
-   part d'aquesta configuració.
+3. **Panells només LAN**: AdGuard Home, Uptime Kuma i Homepage no tenen cap
+   ruta al Caddy públic. Els serveix `caddy-local` (`proxy/Caddyfile.local`)
+   escoltant només `${LAN_IP}:8080` en HTTP pla, sense ACME ni sortida a
+   Internet. Els noms locals (`adguard.homelab`, `uptime.homelab`,
+   `home.homelab`, `captionit.homelab`) s'han de resoldre a `LAN_IP` a la xarxa
+   local (reescriptura DNS a AdGuard Home; no editis `/etc/hosts`).
+   `captionit.homelab:8080` només redirigeix 308 a la ruta pública HTTPS, perquè
+   la cookie de sessió de CaptionIt és `Secure`. Per a accés remot cal un túnel
+   SSH o una VPN, que no formen part d'aquesta configuració.
 4. **Dominis de clients**: opcionals i independents. El client crea un `A` (o
    `CNAME`) del seu domini cap a la teva IP pública (o cap al teu DDNS); tu
    crees un fitxer a `proxy/sites/` amb el domini i l'upstream del contenidor
@@ -105,7 +109,7 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 | `edge` | sí | Caddy públic, `caddy-local` i serveis publicats/local | Ingress només des dels Caddy; sense sortida a Internet per als serveis |
 | `egress` | no | Només Caddy públic | ACME, OCSP, resolució DNS de Let's Encrypt |
 | `drawings_backend` | sí | `drawings-app` + `drawings-mysql` | BD inaccessible des de `edge` |
-| `captionit_backend` | sí | `captionit-db` + `captionit-postgrest` + `captionit-sse` | PostgreSQL de CaptionIt inaccessible des de `edge` |
+| `captionit_backend` | sí | `captionit-db` + `captionit-api` | PostgreSQL de CaptionIt inaccessible des de `edge`; només l'API hi parla |
 | `monitoring` | no | `uptime-kuma` + `homepage` | Sortida per a alertes i comprovacions HTTPS públiques |
 | `dns_egress` | no | Només `adguard` | AdGuard consulta resolvers upstream |
 | `socket_proxy` | sí | `homepage` + `docker-socket-proxy` | Socket Docker en només lectura, aïllat de `edge` |
@@ -184,7 +188,7 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | Barcodes | 512 MB | Java amb `-XX:+UseSerialGC -XX:MaxRAMPercentage=60 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -Xss512k` |
 | DRAWINGS app | 768 MB | Spring Boot + Thymeleaf; JVM tunada i `SERVER_TOMCAT_THREADS_MAX=40` |
 | DRAWINGS MySQL | 1 GB | `performance_schema=OFF`, `innodb_buffer_pool_size=256M`, `max_connections=40` |
-| CaptionIt web / PostgREST / SSE | 128 MB / 128 MB / 256 MB | build Vite, PostgREST i Node SSE |
+| CaptionIt web / API | 128 MB / 512 MB | build Vite estàtic i backend Java 25/Spring Boot |
 | CaptionIt PostgreSQL | 768 MB | `shared_buffers` baix, `max_connections` limitat |
 | AdGuard Home | 256 MB | DNS + panell |
 | Uptime Kuma | 256 MB | SQLite local |
@@ -212,8 +216,8 @@ mesures de la Pi; vegeu el detall i les hipòtesis a `README.md` i `PENDENTS.md`
   bloqueja IPs amb 401/403 repetits a `/files/api/login` (rate limit passiu) i
   Caddy afegeix capçaleres de seguretat. Caddy és la imatge pròpia
   `homelab/caddy:local` amb el mòdul `rate_limit` (`images/caddy/Dockerfile`),
-  aplicat a CaptionIt a `caddy-local`; es pot afegir el mateix bloc
-  `rate_limit` a FileBrowser o altres llocs si cal.
+  aplicat al domini públic (600 peticions/minut per IP); es pot afegir el mateix
+  bloc a FileBrowser o altres llocs si cal.
 
 ## 4b. Barcodes i DRAWINGS amb prefix de ruta
 
@@ -236,7 +240,7 @@ que l'aplicació envia al navegador:
   prefix públic. Per això després del login es pot veure
   `/drawings/drawings/editor` (doble segment acceptat per aquest disseny).
 
-## 5. Serveis nous: AdGuard, Uptime Kuma, Homepage i CaptionIt (només LAN)
+## 5. Serveis nous: AdGuard, Uptime Kuma i Homepage (només LAN) i CaptionIt (públic)
 
 Tots quatre es serveixen exclusivament per `caddy-local`
 (`proxy/Caddyfile.local`, contenidor `homelab-caddy-local`, imatge
@@ -267,37 +271,40 @@ Tots quatre es serveixen exclusivament per `caddy-local`
   YAML versionats a `homepage/config/` (es copien a
   `${STATE_DIR}/homepage/config` al bootstrap) i sense secrets: fan servir
   `{{HOMEPAGE_VAR_*}}` (`HOMEPAGE_VAR_DOMAIN` per als enllaços públics
-  `/files/`, `/barcodes/`, `/drawings/`, i els hostnames `*.homelab:8080` per
+  `/files/`, `/barcodes/`, `/drawings/`, `/captionit/`, i els hostnames
+  `*.homelab:8080` per
   als panells locals; credencials passades per `.env`). Veu l'estat dels
   contenidors amb `docker-socket-proxy`
   (`ghcr.io/tecnativa/docker-socket-proxy:3.4`, xarxa interna `socket_proxy`,
   socket muntat només a ell en `:ro`, només `CONTAINERS/NETWORKS/INFO/VERSION/PING`).
   `caddy-local` el publica a `http://home.homelab:8080` amb `basic_auth`.
-- **CaptionIt** (`compose/apps/captionit.yml`, perfil `apps`, només LAN):
-  - `captionit-web`: build multi-etapa (`images/captionit/web.Dockerfile`, Node
-    22 → `php:8.3-apache-bookworm`) amb `VITE_API_URL=/api`,
-    `VITE_SSE_URL=/sse/events` i `VITE_BROADCAST_URL=/sse`; només a `edge`.
+- **CaptionIt** (`compose/apps/captionit.yml`, perfil `apps`, públic a
+  `https://example.com/captionit/`, Opció B):
   - `captionit-db`: `postgres:17.6-bookworm`, només a `captionit_backend`,
     dades a `${STATE_DIR}/captionit/postgres` (exclòs de restic; el backup és
     `pg_dumpall`), `shared_buffers` baix, healthcheck `pg_isready` per TCP.
-  - `captionit-postgrest`: `postgrest/postgrest:v16.8`, a `captionit_backend` +
-    `edge`, `PGRST_DB_ANON_ROLE=anon`, `PGRST_JWT_SECRET` i
-    `PGRST_SERVER_CORS_ALLOWED_ORIGINS=http://captionit.homelab:8080`; sense
-    shell (no té healthcheck propi).
-  - `captionit-sse`: build de `backend/sse-service`, a `captionit_backend` +
-    `edge`, healthcheck `/health`, keepalive cada 25 s.
-  - `caddy-local` (`Caddyfile.local`, site `http://captionit.homelab:8080`):
-    `handle_path /api/*` → `captionit-postgrest:3000`, `handle_path /sse/*` →
-    `captionit-sse:3001` amb `flush_interval -1` i eliminació de capçaleres CORS
-    upstream; `handle` → `captionit-web:80`. Límit de cos 256 KB. `basic_auth` a
-    tot el lloc com a protecció per defecte (el model d'autenticació del
-    projecte no és apte per exposició oberta: `/broadcast`, `/answers` i
-    `/votes` sense auth i RLS permissives). `rate_limit` de 120 peticions/minut
-    per IP (mòdul de la imatge pròpia `homelab/caddy:local`,
-    `images/caddy/Dockerfile`). `encode zstd gzip` només a `/api/*` i al
-    frontend (mai a `/sse/*`); `Cache-Control` immutable per a `/assets/*` i
-    `no-cache` per a la resta. Els streams SSE llargs no es tallen perquè el
-    timeout global només defineix `read_body`, `read_header` i `idle`.
+    `initdb` crea el rol mínim `captionit_app` (sense superusuari ni BYPASSRLS),
+    RLS default-deny, funcions i triggers, i elimina els rols antics.
+  - `captionit-api`: build de `backend/` (Java 25 + Spring Boot 4.2.1,
+    `eclipse-temurin:25-jre`), a `captionit_backend` + `edge`, sense ports
+    publicats, healthcheck `/captionit/api/health`. Context path `/captionit`,
+    API `/captionit/api/*`, SSE autenticat `/captionit/api/events`, cookie
+    `captionit_session` `HttpOnly`/`Secure`/`SameSite=Lax`/`Path=/captionit`
+    amb hash SHA-256 a la BD, comprovacions de sala/amfitrió/fase/torn/vot,
+    validació, límit de cos 16 KB, rate limit per IP (600/min general i
+    60/min en crear sala o unir-s'hi).
+  - `captionit-web`: build multi-etapa (`images/captionit/web.Dockerfile`, Node
+    22 → `php:8.3-apache-bookworm`) amb `base: '/captionit/'`; només a `edge`,
+    sense ports publicats.
+  - `proxy/sites/00-homelab.caddy`: `/captionit/api/*` → `captionit-api:8080`
+    conservant el context path i amb `flush_interval -1`; `/captionit/*` →
+    `captionit-web:80` amb `handle_path`; `redir /captionit /captionit/ 308`;
+    CSP, `X-Frame-Options: DENY`, cache immutable a `/captionit/assets/*` i
+    `no-cache` per a la resta; sense compressió a l'SSE.
+  - `caddy-local` (`proxy/Caddyfile.local`): `http://captionit.homelab:8080`
+    només fa `redir 308` a `https://{$DOMAIN}/captionit/` (la cookie `Secure`
+    no funciona per HTTP pla). No es despleguen PostgREST, el vell SSE Node,
+    `anon`/`authenticator`, JWT, `pgadmin` ni `swagger`.
 - **Apache endurit** (tots els serveis Apache): `images/apache/apache-hardening.conf`
   es munta com a `zz-homelab.conf` per carregar-se després de `security.conf`
   de Debian i carrega `mod_headers` condicionalment (`ServerTokens Prod`,
@@ -306,15 +313,15 @@ Tots quatre es serveixen exclusivament per `caddy-local`
 ## 6. Secrets i configuració
 
 - `.env` al servidor (`/opt/homelab/.env`, `chown root:docker`, `chmod 640`):
-  domini `DOMAIN`, rutes, contrasenyes de MySQL/PostgreSQL, JWT de CaptionIt,
-  admin de FileBrowser, usuaris i hashes `basic_auth` de `caddy-local`
-  (CaptionIt, Homepage, Uptime Kuma), credencials `HOMEPAGE_VAR_*`, UID/GID i
-  rutes. El grup `docker` pot llegir-lo per executar `docker compose`; és
-  equivalent a root, per tant no hi ha d'haver usuaris no confiables en aquest
-  grup. **Els hashes bcrypt han d'anar entre cometes simples**
+  domini `DOMAIN`, rutes, contrasenyes de MySQL/PostgreSQL
+  (`CAPTIONIT_DB_PASSWORD` per al superusuari i `CAPTIONIT_APP_PASSWORD` per al
+  rol `captionit_app`), admin de FileBrowser, usuaris i hashes `basic_auth` de
+  `caddy-local` (Homepage i Uptime Kuma), credencials `HOMEPAGE_VAR_*`,
+  UID/GID i rutes. El grup `docker` pot llegir-lo per executar `docker compose`;
+  és equivalent a root, per tant no hi ha d'haver usuaris no confiables en
+  aquest grup. **Els hashes bcrypt han d'anar entre cometes simples**
   (`'$2a$14$...'`): Compose interpola els `$` si no es protegeixen i el hash
-  arribaria trencat. `CAPTIONIT_DB_PASSWORD` només amb caràcters URL-safe
-  (p. ex. `openssl rand -hex 32`). **El token DDNS no va mai a `.env`**.
+  arribaria trencat. **El token DDNS no va mai a `.env`**.
 - `/etc/homelab/restic-password` (o `RESTIC_PASSWORD_FILE`): contrasenya del
   repo restic, `chmod 600`. Guardeu una còpia fora de la Pi (gestor de
   contrasenyes) per poder recuperar si la Pi mor.

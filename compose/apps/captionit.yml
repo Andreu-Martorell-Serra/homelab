@@ -1,7 +1,7 @@
 services:
-  # CaptionIt en producció: PostgreSQL + PostgREST + SSE + web estàtica.
-  # Requereix el repo clonat a ${APPS_DIR}/CaptionIt (backend/initdb,
-  # backend/sse-service i frontend). No es despleguen pgadmin ni swagger.
+  # CaptionIt en producció: PostgreSQL + API Java 25/Spring Boot 4.2.1 + web
+  # estàtica. Requereix el repo clonat a ${APPS_DIR}/CaptionIt (backend i
+  # frontend). No es despleguen pgadmin, swagger, PostgREST ni el vell SSE.
   captionit-db:
     # Imatge oficial de PostgreSQL (arm64 verificat); els scripts initdb del
     # projecte funcionen amb aquesta imatge (proven amb volum buit).
@@ -21,9 +21,7 @@ services:
       POSTGRES_DB: captionit
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${CAPTIONIT_DB_PASSWORD:?Set CAPTIONIT_DB_PASSWORD in .env}
-      # Els scripts initdb llegeixen JWT_SECRET i JWT_EXPIRY de l'entorn.
-      JWT_SECRET: ${CAPTIONIT_JWT_SECRET:?Set CAPTIONIT_JWT_SECRET in .env}
-      JWT_EXPIRY: "86400"
+      CAPTIONIT_APP_PASSWORD: ${CAPTIONIT_APP_PASSWORD:?Set CAPTIONIT_APP_PASSWORD in .env}
       TZ: ${TZ:-Europe/Madrid}
     command:
       - postgres
@@ -73,60 +71,15 @@ services:
       retries: 10
       start_period: 30s
 
-  captionit-postgrest:
-    image: postgrest/postgrest:v16.8
-    container_name: homelab-captionit-postgrest
-    profiles: ["apps"]
-    restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-    depends_on:
-      captionit-db:
-        condition: service_healthy
-    # 'edge' només perquè Caddy li faci de proxy (/api/*); 'captionit_backend'
-    # per parlar amb PostgreSQL. Sense ports publicats.
-    networks:
-      - captionit_backend
-      - edge
-    environment:
-      PGRST_DB_URI: postgres://authenticator:${CAPTIONIT_DB_PASSWORD:?Set CAPTIONIT_DB_PASSWORD in .env}@captionit-db:5432/captionit
-      PGRST_DB_SCHEMAS: public
-      PGRST_DB_ANON_ROLE: anon
-      PGRST_DB_POOL: "5"
-      PGRST_JWT_SECRET: ${CAPTIONIT_JWT_SECRET:?Set CAPTIONIT_JWT_SECRET in .env}
-      PGRST_SERVER_HOST: 0.0.0.0
-      PGRST_SERVER_PORT: "3000"
-      # Mateix origen a través de caddy-local (només LAN); res de CORS obert.
-      # Caddy elimina les capçaleres CORS que puguin venir de l'upstream.
-      PGRST_SERVER_CORS_ALLOWED_ORIGINS: http://captionit.homelab:8080
-      PGRST_LOG_LEVEL: error
-      TZ: ${TZ:-Europe/Madrid}
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    read_only: true
-    tmpfs:
-      - /tmp
-    mem_limit: 128m
-    cpus: 0.5
-    pids_limit: 64
-    # La imatge de PostgREST no porta shell ni eines HTTP: no es pot fer un
-    # healthcheck dins del contenidor. Es comprova des de Caddy/Uptime Kuma.
-
-  captionit-sse:
-    # Servei SSE del repo font (backend/sse-service). El codi original envia
-    # capçaleres CORS wildcard i té endpoints d'escriptura sense autenticació:
-    # caddy-local elimina les capçaleres CORS i tota la web queda protegida amb
-    # basic auth, només a la LAN (vegeu proxy/Caddyfile.local i docs/backup-restore.md).
+  captionit-api:
+    # Backend propi (Java 25 + Spring Boot 4.2.1): API REST, sessions amb
+    # cookie HttpOnly/Secure, regles del joc al servidor i SSE per sala.
+    # Substitueix PostgREST i el servei Node SSE; no publica cap port.
     build:
-      context: ${APPS_DIR}/CaptionIt/backend/sse-service
+      context: ${APPS_DIR}/CaptionIt/backend
       dockerfile: Dockerfile
-    image: homelab/captionit-sse:local
-    container_name: homelab-captionit-sse
+    image: homelab/captionit-api:local
+    container_name: homelab-captionit-api
     profiles: ["apps"]
     restart: unless-stopped
     logging:
@@ -137,47 +90,44 @@ services:
     depends_on:
       captionit-db:
         condition: service_healthy
+    # 'edge' perquè Caddy públic i caddy-local hi facin de proxy; només
+    # 'captionit_backend' per parlar amb PostgreSQL. Sense ports publicats.
     networks:
       - captionit_backend
       - edge
     environment:
-      PORT: "3001"
-      PGHOST: captionit-db
-      PGPORT: "5432"
-      PGDATABASE: captionit
-      PGUSER: game_writer
-      PGPASSWORD: ${CAPTIONIT_DB_PASSWORD:?Set CAPTIONIT_DB_PASSWORD in .env}
-      PG_CHANNEL: messages_changes
-      NODE_OPTIONS: "--max-old-space-size=160"
+      DB_URL: jdbc:postgresql://captionit-db:5432/captionit
+      DB_USERNAME: captionit_app
+      DB_PASSWORD: ${CAPTIONIT_APP_PASSWORD:?Set CAPTIONIT_APP_PASSWORD in .env}
+      # La cookie de sessió només viatja per HTTPS (ruta pública /captionit).
+      APP_COOKIE_SECURE: "true"
+      APP_COOKIE_PATH: /captionit
+      # Confia en X-Real-IP/X-Forwarded-For només darrere del proxy Caddy.
+      APP_TRUST_PROXY: "true"
       TZ: ${TZ:-Europe/Madrid}
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
-    user: "1000:1000"
     read_only: true
     tmpfs:
       - /tmp
-    mem_limit: 256m
-    cpus: 0.5
+    mem_limit: 512m
+    cpus: 1.0
     pids_limit: 128
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 15s
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 30s
       timeout: 5s
-      retries: 10
-      start_period: 30s
+      retries: 5
+      start_period: 45s
 
   captionit-web:
-    # Build de producció del frontend (multi-pàgina Vite) amb URLs de mateix
-    # origen; servit per Apache estàtic endurit, només a 'edge'.
+    # Build de producció del frontend (multi-pàgina Vite amb base /captionit/)
+    # servit per Apache estàtic endurit, només a 'edge'.
     build:
       context: ${APPS_DIR}/CaptionIt/frontend
       dockerfile: ${HOMELAB_DIR}/images/captionit/web.Dockerfile
-      args:
-        VITE_API_URL: /api
-        VITE_SSE_URL: /sse/events
-        VITE_BROADCAST_URL: /sse
     image: homelab/captionit-web:local
     container_name: homelab-captionit-web
     profiles: ["apps"]

@@ -15,8 +15,9 @@
 - **Remot Git:** `origin` → `https://github.com/Andreu-Martorell-Serra/homelab.git`
   (branca `main`). Els canvis es committen i es pugen a `origin/main`.
 - **Idioma:** documentació i respostes en **català**.
-- **Data de referència d'aquest estat:** 24/12/2026. La Pi 5 no s'ha d'engegar
-  fins al **25/12/2026**, excepte ordre expressa de l'usuari.
+- **Data de referència d'aquest estat:** 25/12/2026. La Pi 5 ja està engegada
+  i accessible per SSH a `192.0.2.10` (`ssh homelab`); Docker i `/opt/apps`
+  encara no estan instal·lats (fases 2–9 del runbook pendents).
 - **Regla d'or:** no imprimir mai secrets a la consola ni al xat. No fer
   `Get-Content .env` / `cat .env`; si cal comprovar una variable, filtrar només
   el nom, si existeix o la longitud, mai el valor.
@@ -36,14 +37,24 @@
    recuperació.
 8. [`README.md`](README.md): visió general, inventari i estructura.
 
-## 3. Estat actual (24/12/2026)
+## 3. Estat actual (25/12/2026)
 
 ### Fet i verificat
 
 - **Repositori:** tots els serveis implementats i validats estàticament amb
   Docker: `docker compose config` OK amb `.env` (perfils `apps` i `monitoring`),
-  `bash -n` OK als 12 scripts, cap `CHANGE_ME` al `.env` local, escaneig de
-  secrets sense coincidències.
+  `bash -n` OK als scripts, cap `CHANGE_ME` al `.env` local, escaneig de
+  secrets sense coincidències. CaptionIt ja està migrat a l'**Opció B** (backend
+  Java 25/Spring Boot 4.2.1, cookie HttpOnly, SSE per sala, RLS i rol
+  `captionit_app`; sense PostgREST/SSE Node/JWT/`basic_auth` a `caddy-local`):
+  `mvn test`, `npm run lint` i `npm run build` passen al PC.
+- **Pi 5 en marxa (25/12/2026):** accessible a `192.0.2.10` (`ssh homelab`
+  amb la clau `.local-secrets/homelab_ed25519`), hostname `homelab`, `eth0`
+  activa, `sudo -n` sense contrasenya. Encara **no** hi ha Docker Engine,
+  Compose plugin ni `/opt/apps`; les fases 2–9 del runbook estan pendents.
+  El `CAPTIONIT_APP_PASSWORD` ja s'ha afegit al `.env` local (el `.env` encara
+  conté `CAPTIONIT_JWT_SECRET` i `CAPTIONIT_BASIC_AUTH_*` antics, que ja no es
+  fan servir i es poden treure en copiar-lo a la Pi).
 - **Maquinari:** Raspberry Pi 5 8 GB, font 27 W, caixa amb refrigeració activa,
   Ethernet, SSD NVMe ~500 GB i HAT/adaptador M.2 comprovats. La imatge Raspberry
   Pi OS Lite 64-bit ja és gravada i verificada a l'SSD amb `firstrun.sh`
@@ -85,13 +96,16 @@
 
 ### Pendent
 
-1. **25/12/2026 — posar la Pi en marxa:** seguir [`docs/pla-25-12.md`](docs/pla-25-12.md)
-   des de la Fase 1.
+1. **25/12/2026 — continuar la posada en marxa de la Pi:** seguir
+   [`docs/pla-25-12.md`](docs/pla-25-12.md) des de la **Fase 2** (repo, Docker,
+   secrets, seguretat host, TLS, apps, AdGuard/Uptime Kuma/Homepage, microSD de
+   backups, verificació i reinici complet).
    - Reserva DHCP `192.0.2.10` → MAC de la Pi a l'AX10 (únic pas de router
      pendent; el forwarding HGU i AX10 ja és actiu).
-   - Fases 2–9 del runbook: repo i Docker, secrets, seguretat host, TLS,
-     apps, AdGuard/Uptime Kuma/Homepage, microSD de backups, verificació i
-     reinici complet.
+   - Copiar a la Pi només `.env`, `.local-secrets/ddns.env` i
+     `.local-secrets/restic-password`; **mai** `CREDENCIALS.txt`.
+   - **No executar `scripts/00-partition-nvme.sh`**: l'NVMe ja està gravat i
+     verificat.
 2. **Decisió `CRITICAL_NAS_PATHS` (Fase 8):** de moment queda **buit** perquè
    encara no hi ha dades pujades al NAS; els fitxers de `/srv/nas` **no** es
    copien. Quan es creïn carpetes a FileBrowser, afegir-hi només les crítiques
@@ -120,12 +134,14 @@ Internet
   `captionit.homelab` → `192.0.2.10`). Les reescritures DNS les configura
   l'assistent a AdGuard Home quan la Pi estigui en marxa.
 - **Exposició pública:** només el domini únic `example.com` i només
-  les rutes `/files/`, `/barcodes/` i `/drawings/`; la resta retorna 404.
-  Ports públics permesos: **només `80/tcp`, `443/tcp` i `443/udp`**. Mai
-  `22`, `53`, `3000`, `3001`, `5432`, `8080`, `3306`, etc.
+  les rutes `/files/`, `/barcodes/`, `/drawings/` i `/captionit/`; la resta
+  retorna 404. Ports públics permesos: **només `80/tcp`, `443/tcp` i
+  `443/udp`**. Mai `22`, `53`, `3000`, `3001`, `5432`, `8080`, `3306`, etc.
 - **Només LAN via `caddy-local` (`http://*.homelab:8080`):** AdGuard Home,
-  Uptime Kuma, Homepage i CaptionIt. No tenen cap ruta al Caddy públic.
-  CaptionIt té `basic_auth` + `rate_limit` i no s'ha de publicar a Internet.
+  Uptime Kuma i Homepage. No tenen cap ruta al Caddy públic. CaptionIt es
+  publica a `https://example.com/captionit/` amb backend propi
+  (Java 25 + Spring Boot 4.2.1); `http://captionit.homelab:8080` només fa
+  `redir 308` a la URL pública HTTPS perquè la cookie de sessió és `Secure`.
 - **AdGuard Home:** `53/tcp` i `53/udp` només a `LAN_IP`; el port 3000 no es
   publica mai. El router continua fent DHCP (AdGuard DHCP desactivat).
 - **Docker pot saltar-se UFW:** els ports 53 i 8080 es protegeixen també amb la
@@ -230,11 +246,9 @@ git status --short
 1. Llegir `AGENTS.md`, `PENDENTS.md` i `docs/pla-25-12.md`.
 2. Comprovar `git status --short` i `git log -3 --oneline` (hauria d'estar net i
    actualitzat a `origin/main`).
-3. Si és 25/12/2026 o posterior i l'usuari ja té la Pi física, començar per la
-   **Fase 1 del runbook** (reserva DHCP `192.0.2.10` → MAC de la Pi a l'AX10;
-   el forwarding ja és actiu) i després la resta de fases. Si encara no, no
-   engegar la Pi: fer només tasques de documentació, revisió o decisió de
-   `CRITICAL_NAS_PATHS` / `backup.env`.
+3. La Pi ja és en marxa: continuar el runbook des de la **Fase 2** (repo,
+   Docker, secrets, seguretat host, TLS, CaptionIt, resta d'apps, backups i
+   verificació). No executar mai `scripts/00-partition-nvme.sh`.
 4. Durant el desplegament, demanar a l'usuari els resultats reals de les
    comprovacions, actualitzar `PENDENTS.md` i la documentació, i no inventar
    proves no executades.

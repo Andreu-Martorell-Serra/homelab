@@ -15,8 +15,10 @@
 ## Ports LAN via caddy-local
 
 `caddy-local` publica `8080/tcp` només a `LAN_IP` per als panells
-`*.homelab:8080` (AdGuard Home, Uptime Kuma, Homepage i CaptionIt). Aquests
-panells **no** són al Caddy públic ni al domini DuckDNS.
+`*.homelab:8080` (AdGuard Home, Uptime Kuma i Homepage) i per redirigir
+`captionit.homelab:8080` a la ruta pública HTTPS de CaptionIt. Aquests panells
+**no** són al Caddy públic ni al domini DuckDNS; CaptionIt sí que és públic a
+`https://example.com/captionit/` amb backend propi.
 
 ## Caveat: Docker i iptables
 
@@ -31,7 +33,8 @@ Per això:
    (si el router reenviés 53 o 8080, cosa que no s'ha de fer) no passaria per
    UFW.
 4. Tots els altres serveis són a xarxes Docker internes. El panell web
-   d'AdGuard (3000), Uptime Kuma (3001), Homepage (3000) i CaptionIt
+   d'AdGuard (3000), Uptime Kuma (3001), Homepage (3000), CaptionIt
+(`captionit-api:8080`, `captionit-web:80`; només via Caddy) o PostgreSQL/MySQL
    (3000/3001/5432) no es publiquen mai.
 
 ## Regles `DOCKER-USER` del homelab (obligatòries amb AdGuard i caddy-local)

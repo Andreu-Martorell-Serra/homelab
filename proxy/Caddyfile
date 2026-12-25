@@ -1,10 +1,11 @@
 # Caddyfile global - Raspberry Pi 5 homelab (només domini públic)
 # El domini públic surt de DOMAIN (.env via compose/proxy.yml).
-# Les úniques rutes públiques són /files/, /barcodes/ i /drawings/
-# (proxy/sites/00-homelab.caddy).
-# Els panells locals (AdGuard Home, Uptime Kuma, Homepage i CaptionIt) NO es
+# Les úniques rutes públiques són /files/, /barcodes/, /drawings/ i
+# /captionit/ (proxy/sites/00-homelab.caddy).
+# Els panells locals (AdGuard Home, Uptime Kuma i Homepage) NO es
 # serveixen aquí: viuen a proxy/Caddyfile.local (contenidor caddy-local,
-# enllaçat només a LAN_IP:8080).
+# enllaçat només a LAN_IP:8080). CaptionIt només hi té una redirecció a la
+# ruta pública HTTPS.
 # Els dominis de clients viuen com a fitxers independents a sites/*.caddy.
 
 {
@@ -19,8 +20,8 @@
 			read_header 15s
 			# Caddy 2.10 no té write/write_idle granular al Caddyfile: es deixa
 			# write_timeout per defecte (sense límit dur) perquè els streams
-			# SSE de CaptionIt (caddy-local) puguin durar hores. El servei SSE
-			# envia keepalive cada 25s i Caddy fa servir flush_interval -1.
+			# SSE de CaptionIt (/captionit/api/events) puguin durar hores. El
+			# backend envia keepalive cada 20s i Caddy fa servir flush_interval -1.
 			idle 2m
 		}
 	}

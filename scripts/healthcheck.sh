@@ -55,7 +55,7 @@ for c in homelab-caddy homelab-caddy-local homelab-filebrowser; do
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
 for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app \
-         homelab-captionit-db homelab-captionit-postgrest homelab-captionit-sse homelab-captionit-web \
+         homelab-captionit-db homelab-captionit-api homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
          homelab-apache-php homelab-tomcat; do
     st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"

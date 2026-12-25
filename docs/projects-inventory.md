@@ -8,7 +8,7 @@ d'aquest repo.
 | --- | --- | --- | --- |
 | **Barcodes** | Java 25, servidor HTTP propi, web estàtica, Dockerfile multietapa, `/health` | Llest per contenidor | Servei `barcodes` a `compose/apps/barcodes.yml`, xarxa `edge`, memòria 512 MB. Imatge pròpia `images/barcodes/Dockerfile` que adapta els recursos estàtics i `/api/*` al prefix públic `/barcodes` (repositori font intacte). Públic a `https://<DOMAIN>/barcodes/`. |
 | **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Dockerfile i compose de desenvolupament; pendent afegir SSE per actualitzacions en temps real | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`. Cal treure `phpmyadmin` i ports publicats; `SESSION_COOKIE_SECURE=true`. Imatge pròpia `images/drawings/Dockerfile` que adapta les rutes JS al prefix públic `/drawings`; Caddy hi afegeix `X-Forwarded-Prefix: /drawings`. Abans d'implementar les actualitzacions en viu, afegir SSE al backend Spring Boot i al client, respectant els permisos dels dibuixos. Després, públic a `https://<DOMAIN>/drawings/`. |
-| **CaptionIt** | PostgreSQL 17 + PostgREST + SSE Node + Vite | Compose de desenvolupament amb CORS i URLs `localhost`; pendent un backend segur Java + Spring Boot abans d'exposar-lo a Internet | Adaptat a `compose/apps/captionit.yml`: build de producció del frontend (`images/captionit/web.Dockerfile`, `/api` i `/sse` mateix origen), PostgreSQL/PostgREST/SSE a `captionit_backend`, CORS restringit a `http://captionit.homelab:8080` i capçaleres CORS eliminades a `caddy-local`, `basic_auth` + rate limit a `proxy/Caddyfile.local` com a protecció per defecte. **Només LAN** a `http://captionit.homelab:8080`, sense ruta pública. Abans d'afegir una ruta pública, implementar un backend Java + Spring Boot amb autenticació/autorització i revisar la seguretat dels endpoints; no exposar directament els endpoints actuals de PostgREST/SSE. |
+| **CaptionIt** | PostgreSQL 17 + backend Java 25/Spring Boot 4.2.1 + Vite | Backend propi (Opció B) amb cookie HttpOnly, API `/captionit/api`, SSE per sala, RLS i rol `captionit_app` | Adaptat a `compose/apps/captionit.yml`: `captionit-db` només a `captionit_backend`; `captionit-api` (build de `backend/`) i `captionit-web` (build Vite multi-pàgina) a `edge`; Caddy públic serveix `/captionit/` (web) i `/captionit/api/*` (API/SSE amb `flush_interval -1`). `caddy-local` només redirigeix `captionit.homelab:8080` a la URL pública HTTPS. Sense PostgREST, SSE Node, `anon`/`authenticator`, JWT, pgAdmin ni Swagger. Públic a `https://<DOMAIN>/captionit/`. |
 | **AdGuard Home** | DNS + bloqueig (servei nou) | Imatge `adguard/adguardhome:v1.0.2` | `compose/adguard.yml` (perfil `monitoring`): bridge `edge`+`dns_egress`, 53 tcp/udp només a `LAN_IP`, panell només LAN via `caddy-local` (`http://adguard.homelab:8080`). No es publica a Internet. |
 | **Uptime Kuma** | Monitoratge (servei nou) | Imatge `louislam/uptime-kuma:2.5.13` | `compose/monitoring.yml` (perfil `monitoring`): SQLite a `${STATE_DIR}/uptime-kuma`, `edge`+`monitoring`, `caddy-local` amb `basic_auth` (`http://uptime.homelab:8080`). Només LAN. |
 | **Homepage** | Panell d'inici (servei nou) | Imatge `ghcr.io/gethomepage/homepage:v2.10.0` | `compose/monitoring.yml` + `homepage/config/*.yaml` + `docker-socket-proxy` 3.4; `caddy-local` amb `basic_auth` (`http://home.homelab:8080`). Només LAN; els enllaços públics surten de `HOMEPAGE_VAR_DOMAIN` (`DOMAIN`). |
@@ -24,7 +24,7 @@ per `caddy-local` a `LAN_IP:8080`.
 | Barcodes | `https://<DOMAIN>/barcodes/` | `barcodes:8080` (prefix `/barcodes`) | només via Caddy públic |
 | DRAWINGS | `https://<DOMAIN>/drawings/` | `drawings-app:8080` (prefix `/drawings`) | només via Caddy públic |
 | FileBrowser | `https://<DOMAIN>/files/` | `filebrowser:8080` (baseURL `/files`) | només via Caddy públic |
-| CaptionIt | `http://captionit.homelab:8080` | web:80 / postgrest:3000 / sse:3001 | només LAN (`caddy-local`, `basic_auth` + rate limit) |
+| CaptionIt | `https://<DOMAIN>/captionit/` | `captionit-web:80` / `captionit-api:8080` (prefix `/captionit`) | només via Caddy públic; `captionit.homelab:8080` redirigeix a HTTPS |
 | Homepage | `http://home.homelab:8080` | `homepage:3000` | només LAN (`caddy-local`, `basic_auth`) |
 | Uptime Kuma | `http://uptime.homelab:8080` | `uptime-kuma:3001` | només LAN (`caddy-local`, `basic_auth`) |
 | AdGuard Home | `http://adguard.homelab:8080` | `adguard:3000` | només LAN (`caddy-local`, login propi) |
@@ -33,8 +33,10 @@ per `caddy-local` a `LAN_IP:8080`.
 
 Qualsevol altra ruta del domini públic retorna 404. Els panells
 `*.homelab:8080` requereixen que aquests noms resolguin a `LAN_IP` a la xarxa
-local (reescriptura DNS a AdGuard Home, router o `/etc/hosts`). Per a accés
-remot cal túnels SSH o VPN, que no formen part de la configuració base.
+local (reescriptura DNS a AdGuard Home; no editis `/etc/hosts`). CaptionIt ja
+no es serveix per HTTP a la LAN: `captionit.homelab:8080` només redirigeix a la
+ruta pública HTTPS. Per a accés remot cal túnels SSH o VPN, que no formen part
+de la configuració base.
 
 ## Observacions tècniques dels projectes
 
@@ -62,19 +64,21 @@ remot cal túnels SSH o VPN, que no formen part de la configuració base.
 - **Barcodes/DRAWINGS** requereixen JDK 25 al build; els
   Dockerfiles multietapa ho resolen dins del build. Assegura't que les imatges
   base tinguin manifest arm64 (`docker buildx imagetools inspect <imatge>`).
-- **CaptionIt**: adaptat a `compose/apps/captionit.yml`. El frontend es compila
-  amb `VITE_API_URL=/api`, `VITE_SSE_URL=/sse/events` i `VITE_BROADCAST_URL=/sse`
-  dins `images/captionit/web.Dockerfile`; PostgREST i SSE viuen a
-  `captionit_backend` + `edge` i PostgreSQL només a `captionit_backend`.
-  `caddy-local` fa de front únic (només LAN) amb `handle_path /api/*` i
-  `/sse/*` (`flush_interval -1`), elimina les capçaleres CORS upstream i
-  protegeix tot el lloc amb `basic_auth` perquè els endpoints `/broadcast`,
-  `/answers` i `/votes` del SSE no tenen autenticació i les RLS són permissives.
-  Els scripts `initdb` donen 49 plantilles i rols
-  `anon`/`authenticator`/`game_writer`. No es despleguen `pgadmin` ni `swagger`.
-  CaptionIt ha de continuar només a la LAN fins que tingui un backend Java +
-  Spring Boot amb autenticació/autorització i els endpoints actuals hagin estat
-  revisats; no s'han d'exposar directament a Internet.
+- **CaptionIt**: adaptat a `compose/apps/captionit.yml` amb l'Opció B.
+  `captionit-db` (`postgres:17.6-bookworm`) viu només a `captionit_backend`, amb
+  dades a `${STATE_DIR}/captionit/postgres` i scripts `initdb` que creen el rol
+  mínim `captionit_app` (sense superusuari, sense BYPASSRLS, RLS default-deny) i
+  eliminen `anon`/`authenticator`/`game_writer`. `captionit-api` (Java 25 +
+  Spring Boot 4.2.1, build de `backend/`) i `captionit-web` (build Vite
+  multi-pàgina amb `base: '/captionit/'`, servit per Apache endurit) són a
+  `edge`, sense ports publicats. Caddy públic (`proxy/sites/00-homelab.caddy`)
+  enruta `/captionit/api/*` cap a `captionit-api:8080` conservant el context
+  path i amb `flush_interval -1`, i `/captionit/*` cap a `captionit-web:80` amb
+  `handle_path`; `/captionit` redirigeix a `/captionit/`. La sessió és una
+  cookie `HttpOnly`/`Secure`/`SameSite=Lax` amb `Path=/captionit`; el servidor
+  comprova sala, amfitrió, fase, torn i vot, i l'SSE està autenticat i filtrat
+  per sala. El frontend ja no fa servir localStorage per al token ni crides
+  directes a PostgREST. No es despleguen `pgadmin` ni `swagger`.
 - Cap projecte necessita Tomcat extern: Barcodes i DRAWINGS
   són Spring Boot/Java amb servidor embegut (JAR). La plantilla `compose/templates/tomcat.yml`
   queda per a futurs WAR o aplicacions Java que vulguis desplegar en Tomcat

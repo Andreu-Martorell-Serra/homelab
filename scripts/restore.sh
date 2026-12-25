@@ -106,10 +106,10 @@ Passos següents (recuperació completa):
        cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
          docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
   3) Si el PostgreSQL de CaptionIt és nou (volum buit), aixeca només la BD,
-     atura PostgREST/SSE i importa el dump (pg_dumpall --clean --if-exists):
+     atura l'API/web i importa el dump (pg_dumpall --clean --if-exists):
        cd /opt/homelab && docker compose up -d captionit-db
        docker compose ps captionit-db            # espera 'healthy'
-       docker compose stop captionit-postgrest captionit-sse || true
+       docker compose stop captionit-api captionit-web || true
        cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-captionit-db.sql | \
          docker compose exec -T captionit-db psql -U postgres -d postgres
      És normal veure avisos benignes de DROP/CREATE del rol 'postgres'

@@ -32,17 +32,17 @@ Els enllaços públics previstos són:
 
 - [Barcodes](https://example.com/barcodes/)
 - [DRAWINGS](https://example.com/drawings/)
-- [CaptionIt](https://example.com/captionit/) — enllaç previst;
-  encara no publicar fins que s'implementi i es revisi l'autenticació i
-  autorització del backend.
+- [CaptionIt](https://example.com/captionit/)
 - [Fitxers del NAS](https://example.com/files/)
 
-Els enllaços de Barcodes i DRAWINGS són públics; el NAS no permet accés anònim.
-CaptionIt es vol publicar a la ruta prevista de dalt, però ara és només de la
-LAN i **no s'ha d'obrir a Internet** fins que el backend propi tingui
-autenticació i autorització revisades. No exposis directament els endpoints
-actuals de PostgREST/SSE. Homepage, Uptime Kuma i AdGuard continuen només a la
-LAN. Revisa els enllaços i les rutes reals abans de publicar el README.
+Els enllaços de Barcodes, DRAWINGS i CaptionIt són públics; el NAS no permet
+accés anònim. CaptionIt es publica a la ruta de dalt amb backend propi Java 25 +
+Spring Boot 4.2.1: cookie de sessió HttpOnly/Secure, API sota `/captionit/api`,
+SSE autenticat per sala, rol PostgreSQL `captionit_app` amb permisos mínims i
+RLS default-deny. PostgREST, el vell SSE Node i els rols `anon`/`authenticator`
+ja no es despleguen. Homepage, Uptime Kuma i AdGuard continuen només a la LAN;
+`captionit.homelab:8080` només redirigeix a la URL pública HTTPS. Revisa els
+enllaços i les rutes reals abans de publicar el README.
 
 ## Accés al NAS
 

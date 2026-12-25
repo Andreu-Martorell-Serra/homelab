@@ -2,8 +2,8 @@ x-caddy-build: &caddy-build
   context: ${HOMELAB_DIR}/images/caddy
 
 services:
-  # Caddy públic: només 80/443 al router i només tres rutes del domini
-  # (/files/, /barcodes/, /drawings/). Vegeu proxy/sites/00-homelab.caddy.
+  # Caddy públic: només 80/443 al router i només quatre rutes del domini
+  # (/files/, /barcodes/, /drawings/, /captionit/). Vegeu proxy/sites/00-homelab.caddy.
   caddy:
     # Imatge propi: Caddy 2.10.2 + mòdul rate_limit (images/caddy/Dockerfile).
     build: *caddy-build
@@ -51,9 +51,10 @@ services:
       retries: 5
       start_period: 20s
 
-  # Caddy local: AdGuard Home, Uptime Kuma, Homepage i CaptionIt només a la
-  # LAN. Escolta exclusivament a LAN_IP:8080 (HTTP, sense ACME ni egress) i no
-  # comparteix cap ruta amb el domini públic. Vegeu proxy/Caddyfile.local.
+  # Caddy local: AdGuard Home, Uptime Kuma i Homepage només a la LAN.
+  # CaptionIt només hi té una redirecció a la ruta pública HTTPS. Escolta
+  # exclusivament a LAN_IP:8080 (HTTP, sense ACME ni egress) i no comparteix
+  # cap ruta amb el domini públic. Vegeu proxy/Caddyfile.local.
   caddy-local:
     build: *caddy-build
     image: homelab/caddy:local
@@ -74,8 +75,7 @@ services:
       - ${STATE_DIR}/caddy-local/config:/config
       - ${CADDY_LOG_DIR}:/var/log/caddy
     environment:
-      CAPTIONIT_BASIC_AUTH_USER: ${CAPTIONIT_BASIC_AUTH_USER:?Set CAPTIONIT_BASIC_AUTH_USER in .env}
-      CAPTIONIT_BASIC_AUTH_HASH: ${CAPTIONIT_BASIC_AUTH_HASH:?Set CAPTIONIT_BASIC_AUTH_HASH in .env}
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
       HOMEPAGE_BASIC_AUTH_USER: ${HOMEPAGE_BASIC_AUTH_USER:?Set HOMEPAGE_BASIC_AUTH_USER in .env}
       HOMEPAGE_BASIC_AUTH_HASH: ${HOMEPAGE_BASIC_AUTH_HASH:?Set HOMEPAGE_BASIC_AUTH_HASH in .env}
       UPTIME_KUMA_BASIC_AUTH_USER: ${UPTIME_KUMA_BASIC_AUTH_USER:?Set UPTIME_KUMA_BASIC_AUTH_USER in .env}

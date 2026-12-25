@@ -3,7 +3,9 @@
 # estàtic endurit. El context és ${APPS_DIR}/CaptionIt/frontend (no es modifica
 # el repo font; el seu .dockerignore ja exclou node_modules, dist, .git i .env*).
 #
-# URLs de mateix origen: Caddy publica /api/* -> PostgREST i /sse/* -> SSE.
+# El frontend es publica sota /captionit/ (base fixada a vite.config.js) i
+# totes les crides són de mateix origen a /captionit/api/*, que Caddy envia al
+# backend captionit-api:8080.
 FROM node:22.21.1-alpine AS build
 WORKDIR /app
 
@@ -11,13 +13,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-
-ARG VITE_API_URL=/api
-ARG VITE_SSE_URL=/sse/events
-ARG VITE_BROADCAST_URL=/sse
-ENV VITE_API_URL=${VITE_API_URL} \
-    VITE_SSE_URL=${VITE_SSE_URL} \
-    VITE_BROADCAST_URL=${VITE_BROADCAST_URL}
 
 RUN npm run build
 
