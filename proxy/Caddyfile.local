@@ -82,6 +82,12 @@ http://home.homelab:8080 {
 	import local_headers
 	import log_local
 
+	header {
+		Cache-Control "no-store, no-cache, must-revalidate"
+		Pragma "no-cache"
+		Vary "Authorization"
+	}
+
 	basic_auth {
 		{$HOMEPAGE_BASIC_AUTH_USER} {$HOMEPAGE_BASIC_AUTH_HASH}
 	}
