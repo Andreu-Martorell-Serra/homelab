@@ -35,6 +35,8 @@
 	# i les crides API sota /files/. Caddy en treu el prefix abans del proxy.
 	redir /files /files/ 308
 	handle_path /files/* {
+		@head method HEAD
+		method @head GET
 		reverse_proxy filebrowser:8080 {
 			header_up X-Real-IP {remote_host}
 			# Desactiva buffering per a descàrregues/streams grans
@@ -47,6 +49,8 @@
 	# estàtics i les crides /api/* perquè visquin sota /barcodes/.
 	redir /barcodes /barcodes/ 308
 	handle_path /barcodes/* {
+		@head method HEAD
+		method @head GET
 		encode zstd gzip
 		reverse_proxy barcodes:8080
 	}
