@@ -6,6 +6,7 @@
 #   http://adguard.homelab:8080    -> AdGuard Home (login propi)
 #   http://uptime.homelab:8080     -> Uptime Kuma (basic_auth + login propi)
 #   http://home.homelab:8080       -> Homepage (basic_auth)
+#   http://barcodes.homelab:8080   -> Barcodes (ruta pública adaptada)
 #   http://captionit.homelab:8080  -> redirecció 308 a la ruta pública HTTPS
 #
 # Els panells mai no es publiquen al domini públic ni al router. CaptionIt
@@ -87,6 +88,18 @@ http://home.homelab:8080 {
 
 	encode zstd gzip
 	reverse_proxy homepage:3000
+}
+
+# --- Barcodes (assets sota /barcodes; el proxy treu el prefix) ---
+http://barcodes.homelab:8080 {
+	import local_headers
+	import log_local
+
+	handle_path /barcodes/* {
+		reverse_proxy barcodes:8080
+	}
+
+	reverse_proxy barcodes:8080
 }
 
 # --- CaptionIt (redirecció a la ruta pública HTTPS) ---
