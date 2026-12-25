@@ -1,0 +1,297 @@
+name: Homelab CI/CD
+
+on:
+  repository_dispatch:
+    types:
+      - homelab-app-push
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar les quatre imatges a GHCR
+        required: false
+        default: false
+        type: boolean
+      deploy:
+        description: Desplegar un tag immutable a la Pi
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: Tag immutable per a publicació
+        required: false
+        default: manual-YYYYMMDD-1
+        type: string
+      deploy_tag:
+        description: Tag immutable per a desplegament
+        required: false
+        default: manual-YYYYMMDD-1
+        type: string
+      barcodes_ref:
+        description: Ref de Barcodes
+        required: false
+        default: main
+        type: string
+      drawings_ref:
+        description: Ref de DRAWINGS
+        required: false
+        default: main
+        type: string
+      captionit_ref:
+        description: Ref de CaptionIt
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homelab-ci-cd
+  cancel-in-progress: false
+
+jobs:
+  validate-infra:
+    name: Validar infraestructura
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout homelab
+        uses: actions/checkout@v4
+      - name: Validar Compose
+        run: docker compose --env-file .env.example config --quiet
+      - name: Validar scripts Bash
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+      - name: Validar whitespace
+        run: git diff --check
+
+  build-arm64:
+    name: Build arm64 ${{ matrix.package }}
+    needs: validate-infra
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: barcodes
+            context: apps/Barcodes
+            file: ${{ github.workspace }}/images/barcodes/Dockerfile
+            cache_scope: barcodes-arm64
+          - package: drawings
+            context: apps/DRAWINGS
+            file: ${{ github.workspace }}/images/drawings/Dockerfile
+            cache_scope: drawings-arm64
+          - package: captionit-api
+            context: apps/CaptionIt/backend
+            file: ${{ github.workspace }}/apps/CaptionIt/backend/Dockerfile
+            cache_scope: captionit-api-arm64
+          - package: captionit-web
+            context: apps/CaptionIt/frontend
+            file: ${{ github.workspace }}/images/captionit/web.Dockerfile
+            cache_scope: captionit-web-arm64
+    steps:
+      - name: Checkout homelab
+        uses: actions/checkout@v4
+      - name: Checkout Barcodes
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/Barcodes
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'barcodes' && github.event.client_payload.ref || inputs.barcodes_ref || 'main' }}
+          path: apps/Barcodes
+          persist-credentials: false
+      - name: Checkout DRAWINGS
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/DRAWINGS
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'drawings' && github.event.client_payload.ref || inputs.drawings_ref || 'main' }}
+          path: apps/DRAWINGS
+          persist-credentials: false
+      - name: Checkout CaptionIt
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/CaptionIt
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'captionit' && github.event.client_payload.ref || inputs.captionit_ref || 'main' }}
+          path: apps/CaptionIt
+          persist-credentials: false
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/arm64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.cache_scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
+
+  publish:
+    name: Publicar GHCR
+    needs: build-arm64
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    environment: ghcr-production
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: barcodes
+            context: apps/Barcodes
+            file: ${{ github.workspace }}/images/barcodes/Dockerfile
+            source: https://github.com/Andreu-Martorell-Serra/Barcodes
+            app_ref: ${{ inputs.barcodes_ref || 'main' }}
+            revision_key: barcodes_revision
+            cache_scope: barcodes-arm64
+          - package: drawings
+            context: apps/DRAWINGS
+            file: ${{ github.workspace }}/images/drawings/Dockerfile
+            source: https://github.com/Andreu-Martorell-Serra/DRAWINGS
+            app_ref: ${{ inputs.drawings_ref || 'main' }}
+            revision_key: drawings_revision
+            cache_scope: drawings-arm64
+          - package: captionit-api
+            context: apps/CaptionIt/backend
+            file: ${{ github.workspace }}/apps/CaptionIt/backend/Dockerfile
+            source: https://github.com/Andreu-Martorell-Serra/CaptionIt
+            app_ref: ${{ inputs.captionit_ref || 'main' }}
+            revision_key: captionit_revision
+            cache_scope: captionit-api-arm64
+          - package: captionit-web
+            context: apps/CaptionIt/frontend
+            file: ${{ github.workspace }}/images/captionit/web.Dockerfile
+            source: https://github.com/Andreu-Martorell-Serra/CaptionIt
+            app_ref: ${{ inputs.captionit_ref || 'main' }}
+            revision_key: captionit_revision
+            cache_scope: captionit-web-arm64
+    steps:
+      - name: Checkout homelab
+        uses: actions/checkout@v4
+      - name: Checkout Barcodes
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/Barcodes
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'barcodes' && github.event.client_payload.ref || inputs.barcodes_ref || 'main' }}
+          path: apps/Barcodes
+          persist-credentials: false
+      - name: Checkout DRAWINGS
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/DRAWINGS
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'drawings' && github.event.client_payload.ref || inputs.drawings_ref || 'main' }}
+          path: apps/DRAWINGS
+          persist-credentials: false
+      - name: Checkout CaptionIt
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/CaptionIt
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'captionit' && github.event.client_payload.ref || inputs.captionit_ref || 'main' }}
+          path: apps/CaptionIt
+          persist-credentials: false
+      - name: Capture app revisions
+        id: app_refs
+        shell: bash
+        run: |
+          echo "barcodes_revision=$(git -C apps/Barcodes rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "drawings_revision=$(git -C apps/DRAWINGS rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "captionit_revision=$(git -C apps/CaptionIt rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] ||
+             [[ "$RELEASE_TAG" == "latest" ]]; then
+            echo "Tag immutable no valid"
+            exit 1
+          fi
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/andreu-martorell-serra/homelab-${{ matrix.package }}:${{ inputs.release_tag }}
+            ghcr.io/andreu-martorell-serra/homelab-${{ matrix.package }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ matrix.source }}
+            org.opencontainers.image.revision=${{ steps.app_refs.outputs[matrix.revision_key] }}
+            org.opencontainers.image.version=${{ inputs.release_tag }}
+            io.homelab.workflow.revision=${{ github.sha }}
+            io.homelab.app.ref=${{ matrix.app_ref }}
+          cache-from: type=gha,scope=${{ matrix.cache_scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
+
+  deploy:
+    name: Desplegar a la Pi
+    needs:
+      - validate-infra
+      - build-arm64
+      - publish
+    if: >-
+      ${{
+        always() &&
+        inputs.deploy &&
+        needs.validate-infra.result == 'success' &&
+        needs.build-arm64.result == 'success' &&
+        (!inputs.publish || needs.publish.result == 'success')
+      }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment: homelab-production
+    env:
+      DEPLOY_TAG: ${{ inputs.deploy_tag }}
+      HOMELAB_SSH_HOST: ${{ secrets.HOMELAB_SSH_HOST }}
+      HOMELAB_SSH_USER: ${{ secrets.HOMELAB_SSH_USER }}
+      HOMELAB_SSH_PRIVATE_KEY: ${{ secrets.HOMELAB_SSH_PRIVATE_KEY }}
+      HOMELAB_SSH_KNOWN_HOSTS: ${{ secrets.HOMELAB_SSH_KNOWN_HOSTS }}
+    steps:
+      - name: Validate deploy tag
+        shell: bash
+        run: |
+          if [[ ! "$DEPLOY_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] ||
+             [[ "$DEPLOY_TAG" == "latest" ]]; then
+            echo "Tag immutable no valid"
+            exit 1
+          fi
+      - name: Prepare SSH
+        shell: bash
+        run: |
+          umask 077
+          printf '%s\n' "$HOMELAB_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/homelab-key"
+          printf '%s\n' "$HOMELAB_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          chmod 600 "$RUNNER_TEMP/homelab-key" "$RUNNER_TEMP/known_hosts"
+      - name: Deploy immutable tag
+        shell: bash
+        run: |
+          ssh -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              -i "$RUNNER_TEMP/homelab-key" \
+              "$HOMELAB_SSH_USER@$HOMELAB_SSH_HOST" \
+              "bash /opt/homelab/scripts/deploy-ghcr.sh --tag '$DEPLOY_TAG'"

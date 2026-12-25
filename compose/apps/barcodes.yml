@@ -4,7 +4,7 @@ services:
       context: ${APPS_DIR}/Barcodes
       # Imatge pròpia que adapta els recursos estàtics al prefix /barcodes.
       dockerfile: ${HOMELAB_DIR}/images/barcodes/Dockerfile
-    image: homelab/barcodes:local
+    image: ${BARCODES_IMAGE:-homelab/barcodes:local}
     container_name: homelab-barcodes
     profiles: ["apps"]
     restart: unless-stopped

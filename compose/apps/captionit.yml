@@ -78,7 +78,7 @@ services:
     build:
       context: ${APPS_DIR}/CaptionIt/backend
       dockerfile: Dockerfile
-    image: homelab/captionit-api:local
+    image: ${CAPTIONIT_API_IMAGE:-homelab/captionit-api:local}
     container_name: homelab-captionit-api
     profiles: ["apps"]
     restart: unless-stopped
@@ -128,7 +128,7 @@ services:
     build:
       context: ${APPS_DIR}/CaptionIt/frontend
       dockerfile: ${HOMELAB_DIR}/images/captionit/web.Dockerfile
-    image: homelab/captionit-web:local
+    image: ${CAPTIONIT_WEB_IMAGE:-homelab/captionit-web:local}
     container_name: homelab-captionit-web
     profiles: ["apps"]
     restart: unless-stopped

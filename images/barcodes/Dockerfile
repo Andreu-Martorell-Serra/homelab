@@ -11,12 +11,14 @@ COPY src ./src
 RUN set -eu; \
     cd src/main/resources/static; \
     grep -Fq 'href="/styles.css"' index.html; \
+    grep -Fq 'src="/i18n.js"' index.html; \
     grep -Fq 'src="/app.js"' index.html; \
     grep -Fq 'href="/"' index.html; \
     grep -Fq '"/api/encode"' app.js; \
     grep -Fq '"/api/decode"' app.js; \
     sed -i \
       -e 's|href="/styles.css"|href="/barcodes/styles.css"|g' \
+      -e 's|src="/i18n.js"|src="/barcodes/i18n.js"|g' \
       -e 's|src="/app.js"|src="/barcodes/app.js"|g' \
       -e 's|href="/"|href="/barcodes/"|g' \
       index.html; \
@@ -25,6 +27,7 @@ RUN set -eu; \
       -e 's|"/api/decode"|"/barcodes/api/decode"|g' \
       app.js; \
     grep -Fq 'href="/barcodes/styles.css"' index.html; \
+    grep -Fq 'src="/barcodes/i18n.js"' index.html; \
     grep -Fq 'src="/barcodes/app.js"' index.html; \
     grep -Fq 'href="/barcodes/"' index.html; \
     grep -Fq '"/barcodes/api/encode"' app.js; \

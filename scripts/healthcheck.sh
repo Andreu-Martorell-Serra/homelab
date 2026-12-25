@@ -51,14 +51,18 @@ fi
 
 # Contenidors
 for c in homelab-caddy homelab-caddy-local homelab-filebrowser; do
-    st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
+    if ! st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null)"; then
+        st=missing
+    fi
     if [[ "$st" == "running" ]]; then ok "Contenidor $c running"; else fail "Contenidor $c: $st"; fi
 done
 for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app \
          homelab-captionit-db homelab-captionit-api homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
          homelab-apache-php homelab-tomcat; do
-    st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo missing)"
+    if ! st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null)"; then
+        st=missing
+    fi
     case "$st" in
         running)
             health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c" 2>/dev/null || true)"

@@ -46,7 +46,7 @@ services:
       context: ${APPS_DIR}/DRAWINGS
       # Imatge pròpia que adapta les rutes JS al prefix públic /drawings.
       dockerfile: ${HOMELAB_DIR}/images/drawings/Dockerfile
-    image: homelab/drawings:local
+    image: ${DRAWINGS_IMAGE:-homelab/drawings:local}
     container_name: homelab-drawings-app
     profiles: ["apps"]
     restart: unless-stopped

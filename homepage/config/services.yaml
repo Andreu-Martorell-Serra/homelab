@@ -1,7 +1,8 @@
 # Serveis a Homepage. Les URLs públiques surten de {{HOMEPAGE_VAR_DOMAIN}}
 # (DOMAIN a .env) i dels quatre prefixos públics: /files/, /barcodes/,
 # /drawings/ i /captionit/. Els panells locals (AdGuard, Uptime Kuma i
-# Homepage) només existeixen a caddy-local (http://*.homelab:8080, només LAN);
+# Homepage i CaptionIt) només existeixen a caddy-local
+# (http://*.homelab:8080, només LAN);
 # captionit.homelab:8080 només redirigeix a la ruta pública HTTPS.
 # Els widgets interns parlen directament amb els contenidors per la xarxa
 # 'edge'/'socket_proxy', sense passar per Caddy.
@@ -60,3 +61,8 @@
         description: Aquest panell
         server: homelab
         container: homelab-homepage
+    - CaptionIt (LAN):
+        href: "http://captionit.homelab:8080/"
+        description: Redirigeix a CaptionIt públic HTTPS (només LAN)
+        server: homelab
+        container: homelab-captionit-web

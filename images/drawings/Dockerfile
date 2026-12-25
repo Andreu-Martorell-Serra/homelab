@@ -12,16 +12,22 @@ COPY src ./src
 RUN set -eu; \
     cd src/main/resources/static/js; \
     grep -Fq '"/drawings/save"' editor-state.js; \
+    grep -Fq '"/drawings/events"' editor-state.js; \
+    grep -Fq '"/drawings/data"' editor-state.js; \
     grep -Fq '"/drawings/editor?id="' editor-persistence.js; \
     grep -Fq '`/drawings/editor?id=' editor-persistence.js; \
     sed -i \
       -e 's|"/drawings/save"|"/drawings/drawings/save"|g' \
+      -e 's|"/drawings/events"|"/drawings/drawings/events"|g' \
+      -e 's|"/drawings/data"|"/drawings/drawings/data"|g' \
       editor-state.js; \
     sed -i \
       -e 's|"/drawings/editor?id="|"/drawings/drawings/editor?id="|g' \
       -e 's|`/drawings/editor?id=|`/drawings/drawings/editor?id=|g' \
       editor-persistence.js; \
     grep -Fq '"/drawings/drawings/save"' editor-state.js; \
+    grep -Fq '"/drawings/drawings/events"' editor-state.js; \
+    grep -Fq '"/drawings/drawings/data"' editor-state.js; \
     grep -Fq '"/drawings/drawings/editor?id="' editor-persistence.js; \
     grep -Fq '`/drawings/drawings/editor?id=' editor-persistence.js
 RUN mvn -B verify

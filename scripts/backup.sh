@@ -222,7 +222,15 @@ space_rotate_before_backup
 # --- 1) Dumps de bases de dades ---
 for c in ${MYSQL_CONTAINERS:-}; do
     if container_running "$c"; then
-        if docker exec "$c" sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --events --all-databases' > "${DUMPS}/mysql-${c}.sql"; then
+        if docker exec "$c" sh -c '
+            set -eu
+            umask 077
+            client_config="$(mktemp)"
+            trap "rm -f \"$client_config\"" EXIT
+            escaped_password="$(printf "%s" "$MYSQL_ROOT_PASSWORD" | sed "s/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g")"
+            printf "[client]\nuser=root\npassword=\"%s\"\n" "$escaped_password" > "$client_config"
+            mysqldump --defaults-extra-file="$client_config" --single-transaction --routines --triggers --events --databases "${MYSQL_DATABASE:-drawingsdb}"
+        ' > "${DUMPS}/mysql-${c}.sql"; then
             chmod 600 "${DUMPS}/mysql-${c}.sql"
             log "Dump MySQL OK: $c"
         else

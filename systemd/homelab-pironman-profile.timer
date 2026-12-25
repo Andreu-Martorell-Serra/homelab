@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Homelab Pironman 5 day/night profile every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+AccuracySec=5s
+Unit=homelab-pironman-profile.service
+
+[Install]
+WantedBy=timers.target

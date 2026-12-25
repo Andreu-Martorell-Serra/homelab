@@ -15,9 +15,11 @@
 - **Remot Git:** `origin` → `https://github.com/Andreu-Martorell-Serra/homelab.git`
   (branca `main`). Els canvis es committen i es pugen a `origin/main`.
 - **Idioma:** documentació i respostes en **català**.
-- **Data de referència d'aquest estat:** 25/12/2026. La Pi 5 ja està engegada
-  i accessible per SSH a `192.0.2.10` (`ssh homelab`); Docker i `/opt/apps`
-  encara no estan instal·lats (fases 2–9 del runbook pendents).
+- **Data de referència d'aquest estat:** 25/12/2026, després del primer
+  desplegament i verificació remota. La Pi és accessible per SSH a
+  `192.0.2.10` (`ssh homelab`); Docker i els serveis principals ja estan
+  desplegats. Resten la configuració completa d'Uptime Kuma i les proves
+  manuals indicades a `PENDENTS.md`.
 - **Regla d'or:** no imprimir mai secrets a la consola ni al xat. No fer
   `Get-Content .env` / `cat .env`; si cal comprovar una variable, filtrar només
   el nom, si existeix o la longitud, mai el valor.
@@ -48,13 +50,32 @@
   Java 25/Spring Boot 4.2.1, cookie HttpOnly, SSE per sala, RLS i rol
   `captionit_app`; sense PostgREST/SSE Node/JWT/`basic_auth` a `caddy-local`):
   `mvn test`, `npm run lint` i `npm run build` passen al PC.
-- **Pi 5 en marxa (25/12/2026):** accessible a `192.0.2.10` (`ssh homelab`
-  amb la clau `.local-secrets/homelab_ed25519`), hostname `homelab`, `eth0`
-  activa, `sudo -n` sense contrasenya. Encara **no** hi ha Docker Engine,
-  Compose plugin ni `/opt/apps`; les fases 2–9 del runbook estan pendents.
-  El `CAPTIONIT_APP_PASSWORD` ja s'ha afegit al `.env` local (el `.env` encara
-  conté `CAPTIONIT_JWT_SECRET` i `CAPTIONIT_BASIC_AUTH_*` antics, que ja no es
-  fan servir i es poden treure en copiar-lo a la Pi).
+- **Pi 5 en marxa (25/12/2026):** accessible a `192.0.2.10` (`ssh homelab`),
+  hostname `homelab`, `eth0` activa i `sudo -n` disponible. Docker 29.10.2,
+  Compose i cgroup v2 funcionen; `docker info` mostra 7.869 GiB i no dona
+  avisos de memòria/swap. Tots els serveis principals (Caddy, FileBrowser,
+  Barcodes, DRAWINGS, CaptionIt, AdGuard, Uptime Kuma, Homepage i socket-proxy)
+  estan healthy. Les quatre rutes públiques provades retornen 200 i `/` i
+  `/uptime/` retornen 404.
+- **Firewall (25/12/2026):** `homelab-firewall.service` habilitat; reiniciat
+  durant la verificació amb `status=0/SUCCESS`, sense error de permisos, i
+  `HOMELAB-DOCKER-USER` limita els ports 53/8080 a `eth0` i
+  `192.0.2.10/24`.
+- **FileBrowser/Homepage:** `init-filebrowser.sh` executat correctament:
+  admin inicialitzat, `baseURL=/files` i Command Runner desactivat. Homepage
+  està healthy, `HOMEPAGE_ALLOWED_HOSTS` inclou `home.homelab:8080` i el
+  socket proxy retorna 403 a `/images/json`.
+- **Uptime Kuma:** el compte inicial existeix, però la BD encara té 0 monitors,
+  0 notificacions i 0 status pages. Falta completar la configuració de la UI.
+- **Backups:** `/etc/homelab/backup.env` és mode 600 i coherent amb
+  `scripts/backup.env.example` (`CRITICAL_NAS_PATHS=""`, rotació activa). Amb
+  autorització de l'usuari, `/dev/mmcblk0p1` s'ha formatat ext4 i muntat a
+  `/mnt/backup-sd`; el repo restic té 4 snapshots, `restic check` no troba
+  errors i `homelab-backup.timer` està habilitat. El backup inicial ha creat
+  dumps SQL MySQL/PostgreSQL amb permisos 600; l'últim backup no ha donat
+  avisos/errors. La contrasenya local també existeix a
+  `.local-secrets/restic-password`; confirmar-ne la còpia al gestor de
+  contrasenyes fora de la Pi.
 - **Maquinari:** Raspberry Pi 5 8 GB, font 27 W, caixa amb refrigeració activa,
   Ethernet, SSD NVMe ~500 GB i HAT/adaptador M.2 comprovats. La imatge Raspberry
   Pi OS Lite 64-bit ja és gravada i verificada a l'SSD amb `firstrun.sh`
@@ -84,10 +105,9 @@
   La contrasenya d'aplicació "Homelab Uptime Kuma" es va regenerar el 23/12/2026
   i és al gestor de contrasenyes i a `CREDENCIALS.txt` (ignorat). Pendent només
   aplicar-la a la UI d'Uptime Kuma el 25/12.
-- **Configuració local:** `.env` local (ignorat) complet amb secrets reals,
-  `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=eth0`,
-  `COMPOSE_PROFILES=apps`. Els secrets i el `.env` real encara no són a la Pi:
-  es copien a la Fase 2 del runbook.
+- **Configuració:** `.env` local (ignorat) i còpia protegida a la Pi amb
+  `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=eth0` i els
+  perfils `apps,monitoring`. Secrets no impresos.
 - **Backups restic:** `scripts/backup.sh` i `scripts/backup.env.example`
   inclouen **rotació automàtica progressiva per espai** a `/mnt/backup-sd`
   (nivells normal → estricte → mínim, amb `--keep-last >= 1`, verificació de
@@ -96,26 +116,28 @@
 
 ### Pendent
 
-1. **25/12/2026 — continuar la posada en marxa de la Pi:** seguir
-   [`docs/pla-25-12.md`](docs/pla-25-12.md) des de la **Fase 2** (repo, Docker,
-   secrets, seguretat host, TLS, apps, AdGuard/Uptime Kuma/Homepage, microSD de
-   backups, verificació i reinici complet).
-   - Reserva DHCP `192.0.2.10` → MAC de la Pi a l'AX10 (únic pas de router
-     pendent; el forwarding HGU i AX10 ja és actiu).
-   - Copiar a la Pi només `.env`, `.local-secrets/ddns.env` i
-     `.local-secrets/restic-password`; **mai** `CREDENCIALS.txt`.
-   - **No executar `scripts/00-partition-nvme.sh`**: l'NVMe ja està gravat i
-     verificat.
-2. **Decisió `CRITICAL_NAS_PATHS` (Fase 8):** de moment queda **buit** perquè
+1. **Backups:** verificar regularment `homelab-backup.timer`, l'espai de la SD
+   i els logs. Fer un test de restauració trimestral. Mantenir `CRITICAL_NAS_PATHS`
+   buit fins que existeixin dades crítiques a `/srv/nas`.
+2. **Uptime Kuma:** configurar monitors cada 60 s, SMTP Gmail amb la
+   contrasenya d'aplicació del gestor (mai al xat), enviar una prova i crear la
+   status page amb el slug definit al `.env`.
+3. **FileBrowser/Homepage:** iniciar sessió a FileBrowser i verificar lectura i
+   escriptura; revisar que carreguin els widgets d'AdGuard, FileBrowser i
+   Uptime Kuma.
+4. **Proves manuals:** verificar reserva DHCP/DNS de l'AX10 (no consultada en
+   aquesta sessió), provar des d'una xarxa externa, CaptionIt amb dos
+   navegadors, restauració i reinici complet.
+5. **Decisió `CRITICAL_NAS_PATHS`:** de moment queda **buit** perquè
    encara no hi ha dades pujades al NAS; els fitxers de `/srv/nas` **no** es
    copien. Quan es creïn carpetes a FileBrowser, afegir-hi només les crítiques
    (la primera candidata és `/srv/nas/general/documents`; després carpetes de
    clients/projectes petits). Mantenir `SPACE_PRUNE_ENABLED=1` amb els llindars
    per defecte. Vegeu §6.
-3. **Post-desplegament:** actualitzar `PENDENTS.md` amb resultats reals, proves
-   de backup/restore, publicar enllaços públics `/files/`, `/barcodes/`,
-   `/drawings/` als repositoris/perfil/portafoli i opcionalment CI/CD.
-4. **Opcional no imprescindible:** prebuild arm64 amb `docker buildx` i GHCR.
+6. **Post-desplegament:** actualitzar `PENDENTS.md` amb els resultats reals,
+   fer el test de restauració i publicar enllaços als perfils/repositoris si
+   es vol.
+7. **Opcional no imprescindible:** prebuild arm64 amb `docker buildx` i GHCR.
 
 ## 4. Topologia i decisions fixes
 
@@ -125,14 +147,14 @@ Internet
        │  ACTIU: 80/tcp, 443/tcp, 443/udp → 192.0.2.10 (WAN de l'AX10, reservada a l'HGU)
        └─ TP-Link Archer AX10 / AX1500 · 192.0.2.10 · WAN 192.0.2.10
             │  ACTIU: 80/tcp, 443/tcp, 443/udp → 192.0.2.10
-            └─ Raspberry Pi 5 · 192.0.2.10 (reserva DHCP PENDENT amb la MAC)
+            └─ Raspberry Pi 5 · 192.0.2.10 (verificar reserva DHCP a l'AX10)
 ```
 
 - **No cal bridge ni DMZ:** es manté el doble forwarding HGU → AX10 → Pi.
 - **No tocar mai `/etc/hosts` del PC.** Els noms `*.homelab` es resolen dins
   AdGuard Home a la Pi (`adguard.homelab`, `uptime.homelab`, `home.homelab`,
   `captionit.homelab` → `192.0.2.10`). Les reescritures DNS les configura
-  l'assistent a AdGuard Home quan la Pi estigui en marxa.
+  l'assistent (configuració feta; resolució i bloqueig verificats a la Pi).
 - **Exposició pública:** només el domini únic `example.com` i només
   les rutes `/files/`, `/barcodes/`, `/drawings/` i `/captionit/`; la resta
   retorna 404. Ports públics permesos: **només `80/tcp`, `443/tcp` i
@@ -244,11 +266,9 @@ git status --short
 ## 8. Proper pas recomanat en un xat nou
 
 1. Llegir `AGENTS.md`, `PENDENTS.md` i `docs/pla-25-12.md`.
-2. Comprovar `git status --short` i `git log -3 --oneline` (hauria d'estar net i
-   actualitzat a `origin/main`).
-3. La Pi ja és en marxa: continuar el runbook des de la **Fase 2** (repo,
-   Docker, secrets, seguretat host, TLS, CaptionIt, resta d'apps, backups i
-   verificació). No executar mai `scripts/00-partition-nvme.sh`.
-4. Durant el desplegament, demanar a l'usuari els resultats reals de les
-   comprovacions, actualitzar `PENDENTS.md` i la documentació, i no inventar
-   proves no executades.
+2. Comprovar `git status --short` i `git log -3 --oneline`; preservar sempre
+   els canvis locals que ja hi hagi.
+3. Continuar pels pendents de la secció 3: configuració d'Uptime Kuma, proves
+   manuals i test de restauració.
+4. No executar mai `scripts/00-partition-nvme.sh`; no esborrar la microSD sense
+   confirmar-ho. Actualitzar documentació només amb resultats observats.

@@ -1,0 +1,7 @@
+[Unit]
+Description=Apply Homelab Pironman 5 day/night profile
+After=pironman5.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/homelab-pironman-profile

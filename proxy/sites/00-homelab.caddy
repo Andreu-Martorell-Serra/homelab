@@ -56,6 +56,13 @@
 	# X-Forwarded-Prefix fa que Thymeleaf i Spring generin els enllaços amb
 	# el prefix públic /drawings (el context intern continua sent l'arrel).
 	redir /drawings /drawings/ 308
+	handle /drawings/drawings/events* {
+		rewrite * /drawings/events?{http.request.uri.query}
+		reverse_proxy drawings-app:8080 {
+			header_up X-Forwarded-Prefix /drawings
+			flush_interval -1
+		}
+	}
 	handle_path /drawings/* {
 		encode zstd gzip
 		reverse_proxy drawings-app:8080 {

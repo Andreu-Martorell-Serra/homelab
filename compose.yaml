@@ -23,6 +23,16 @@ networks:
   egress:
     name: homelab_egress
 
+  # Xarxa auxiliar perquè Docker publiqui el port 8080 de caddy-local: Docker
+  # no assigna ports publicats a contenidors connectats només a xarxes
+  # internal. Porta enable_ip_masquerade=false perquè caddy-local no tingui
+  # sortida a Internet (els backends dels panells segueixen a edge, interna).
+  lan_publish:
+    name: homelab_lan_publish
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
   # Xarxes internes per projecte (BD/serveis de suport mai a 'edge').
   drawings_backend:
     name: homelab_drawings_backend
