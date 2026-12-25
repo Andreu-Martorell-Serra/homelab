@@ -25,6 +25,7 @@ HOMELAB_DIR="${HOMELAB_DIR:-/opt/homelab}"
 STATE_DIR="${STATE_DIR:-/srv/homelab}"
 NAS_DATA_DIR="${NAS_DATA_DIR:-/srv/nas}"
 DUMPS_ROOT="/var/backups/homelab/dumps"
+MYSQL_DATABASE="${MYSQL_DATABASE:-drawingsdb}"
 FILEBROWSER_CONTAINER="${FILEBROWSER_CONTAINER:-homelab-filebrowser}"
 STOP_FILEBROWSER_FOR_BACKUP="${STOP_FILEBROWSER_FOR_BACKUP:-1}"
 UPTIME_KUMA_CONTAINER="${UPTIME_KUMA_CONTAINER:-homelab-uptime-kuma}"
@@ -222,14 +223,14 @@ space_rotate_before_backup
 # --- 1) Dumps de bases de dades ---
 for c in ${MYSQL_CONTAINERS:-}; do
     if container_running "$c"; then
-        if docker exec "$c" sh -c '
+        if docker exec -e MYSQL_DATABASE="$MYSQL_DATABASE" "$c" sh -c '
             set -eu
             umask 077
             client_config="$(mktemp)"
             trap "rm -f \"$client_config\"" EXIT
             escaped_password="$(printf "%s" "$MYSQL_ROOT_PASSWORD" | sed "s/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g")"
             printf "[client]\nuser=root\npassword=\"%s\"\n" "$escaped_password" > "$client_config"
-            mysqldump --defaults-extra-file="$client_config" --single-transaction --routines --triggers --events --databases "${MYSQL_DATABASE:-drawingsdb}"
+            mysqldump --defaults-extra-file="$client_config" --single-transaction --routines --triggers --events --complete-insert --extended-insert --databases "$MYSQL_DATABASE"
         ' > "${DUMPS}/mysql-${c}.sql"; then
             chmod 600 "${DUMPS}/mysql-${c}.sql"
             log "Dump MySQL OK: $c"
