@@ -259,16 +259,15 @@ jobs:
         needs.build-arm64.result == 'success' &&
         (!inputs.publish || needs.publish.result == 'success')
       }}
-    runs-on: ubuntu-latest
+    runs-on:
+      - self-hosted
+      - linux
+      - ARM64
     permissions:
       contents: read
     environment: homelab-production
     env:
       DEPLOY_TAG: ${{ inputs.deploy_tag }}
-      HOMELAB_SSH_HOST: ${{ secrets.HOMELAB_SSH_HOST }}
-      HOMELAB_SSH_USER: ${{ secrets.HOMELAB_SSH_USER }}
-      HOMELAB_SSH_PRIVATE_KEY: ${{ secrets.HOMELAB_SSH_PRIVATE_KEY }}
-      HOMELAB_SSH_KNOWN_HOSTS: ${{ secrets.HOMELAB_SSH_KNOWN_HOSTS }}
     steps:
       - name: Validate deploy tag
         shell: bash
@@ -278,20 +277,7 @@ jobs:
             echo "Tag immutable no valid"
             exit 1
           fi
-      - name: Prepare SSH
-        shell: bash
-        run: |
-          umask 077
-          printf '%s\n' "$HOMELAB_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/homelab-key"
-          printf '%s\n' "$HOMELAB_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
-          chmod 600 "$RUNNER_TEMP/homelab-key" "$RUNNER_TEMP/known_hosts"
       - name: Deploy immutable tag
         shell: bash
         run: |
-          ssh -o BatchMode=yes \
-              -o StrictHostKeyChecking=yes \
-              -o IdentitiesOnly=yes \
-              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-              -i "$RUNNER_TEMP/homelab-key" \
-              "$HOMELAB_SSH_USER@$HOMELAB_SSH_HOST" \
-              "bash /opt/homelab/scripts/deploy-ghcr.sh --tag '$DEPLOY_TAG'"
+          bash /opt/homelab/scripts/deploy-ghcr.sh --tag "$DEPLOY_TAG"
