@@ -20,11 +20,12 @@ if [[ -f "$ENV_FILE" ]]; then
 fi
 
 LAN_CIDR="${LAN_CIDR:-192.0.2.10/24}"
-LAN_IFACE="${LAN_IFACE:-end0}"
+LAN_IFACE="${LAN_IFACE:-eth0}"
 SSH_ALLOW_WAN="${SSH_ALLOW_WAN:-0}"
 
 if ! ip link show "$LAN_IFACE" >/dev/null 2>&1; then
-    echo "AVÍS: la interfície $LAN_IFACE no existeix. Comprova LAN_IFACE amb: ip -br link" >&2
+    echo "ERROR: la interfície $LAN_IFACE no existeix. Mira 'ip -br link' i ajusta LAN_IFACE al .env abans d'aplicar UFW (si no, et pots quedar sense SSH)." >&2
+    exit 1
 fi
 
 echo "Aplicant UFW: LAN_CIDR=$LAN_CIDR LAN_IFACE=$LAN_IFACE SSH_ALLOW_WAN=$SSH_ALLOW_WAN"

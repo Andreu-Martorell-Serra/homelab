@@ -24,7 +24,7 @@ if [[ -f "$ENV_FILE" ]]; then
 fi
 
 LAN_CIDR="${LAN_CIDR:-192.0.2.10/24}"
-LAN_IFACE="${LAN_IFACE:-end0}"
+LAN_IFACE="${LAN_IFACE:-eth0}"
 
 command -v iptables >/dev/null 2>&1 || { echo "ERROR: iptables no instal·lat" >&2; exit 1; }
 if ! iptables -nL DOCKER-USER >/dev/null 2>&1; then
@@ -32,7 +32,8 @@ if ! iptables -nL DOCKER-USER >/dev/null 2>&1; then
     exit 1
 fi
 if ! ip link show "$LAN_IFACE" >/dev/null 2>&1; then
-    echo "AVÍS: la interfície $LAN_IFACE no existeix. Comprova LAN_IFACE amb: ip -br link" >&2
+    echo "ERROR: la interfície $LAN_IFACE no existeix. Mira 'ip -br link' i ajusta LAN_IFACE al .env abans d'aplicar les regles." >&2
+    exit 1
 fi
 
 echo "Aplicant DOCKER-USER: 53/tcp, 53/udp i 8080/tcp només des de $LAN_CIDR per $LAN_IFACE"

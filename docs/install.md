@@ -10,7 +10,7 @@ Variables d'exemple usades als comandaments:
 HOMELAB=/opt/homelab
 APPS=/opt/apps
 PI_IP=192.0.2.10
-LAN_IFACE=end0
+LAN_IFACE=eth0
 LAN_CIDR=192.0.2.10/24
 DOMAIN=example.com
 ```

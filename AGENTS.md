@@ -85,7 +85,7 @@
   i és al gestor de contrasenyes i a `CREDENCIALS.txt` (ignorat). Pendent només
   aplicar-la a la UI d'Uptime Kuma el 25/12.
 - **Configuració local:** `.env` local (ignorat) complet amb secrets reals,
-  `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=end0`,
+  `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=eth0`,
   `COMPOSE_PROFILES=apps`. Els secrets i el `.env` real encara no són a la Pi:
   es copien a la Fase 2 del runbook.
 - **Backups restic:** `scripts/backup.sh` i `scripts/backup.env.example`
@@ -148,7 +148,7 @@ Internet
   cadena `DOCKER-USER` (`scripts/apply-docker-user.sh` +
   `systemd/homelab-firewall.service`).
 - **Variables clau:** `PI=homelab-admin@192.0.2.10`, `DOMAIN=example.com`,
-  `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=end0`.
+  `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=eth0`.
 - **No executar mai `scripts/00-partition-nvme.sh`:** l'SSD ja està gravat i
   verificat amb una única partició root. Verificar abans que `/` és al NVMe.
 - **MicroSD:** només per al repo restic (`/mnt/backup-sd`), mai swap, logs ni
