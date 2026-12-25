@@ -52,7 +52,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: homelab-ci-cd
+  group: homelab-ci-cd-${{ github.event_name == 'repository_dispatch' && github.event.client_payload.ref || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -82,19 +82,19 @@ jobs:
         include:
           - package: barcodes
             context: apps/Barcodes
-            file: ${{ github.workspace }}/images/barcodes/Dockerfile
+            file: images/barcodes/Dockerfile
             cache_scope: barcodes-arm64
           - package: drawings
             context: apps/DRAWINGS
-            file: ${{ github.workspace }}/images/drawings/Dockerfile
+            file: images/drawings/Dockerfile
             cache_scope: drawings-arm64
           - package: captionit-api
             context: apps/CaptionIt/backend
-            file: ${{ github.workspace }}/apps/CaptionIt/backend/Dockerfile
+            file: apps/CaptionIt/backend/Dockerfile
             cache_scope: captionit-api-arm64
           - package: captionit-web
             context: apps/CaptionIt/frontend
-            file: ${{ github.workspace }}/images/captionit/web.Dockerfile
+            file: images/captionit/web.Dockerfile
             cache_scope: captionit-web-arm64
     steps:
       - name: Checkout homelab
@@ -149,28 +149,28 @@ jobs:
         include:
           - package: barcodes
             context: apps/Barcodes
-            file: ${{ github.workspace }}/images/barcodes/Dockerfile
+            file: images/barcodes/Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/Barcodes
             app_ref: ${{ inputs.barcodes_ref || 'main' }}
             revision_key: barcodes_revision
             cache_scope: barcodes-arm64
           - package: drawings
             context: apps/DRAWINGS
-            file: ${{ github.workspace }}/images/drawings/Dockerfile
+            file: images/drawings/Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/DRAWINGS
             app_ref: ${{ inputs.drawings_ref || 'main' }}
             revision_key: drawings_revision
             cache_scope: drawings-arm64
           - package: captionit-api
             context: apps/CaptionIt/backend
-            file: ${{ github.workspace }}/apps/CaptionIt/backend/Dockerfile
+            file: apps/CaptionIt/backend/Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/CaptionIt
             app_ref: ${{ inputs.captionit_ref || 'main' }}
             revision_key: captionit_revision
             cache_scope: captionit-api-arm64
           - package: captionit-web
             context: apps/CaptionIt/frontend
-            file: ${{ github.workspace }}/images/captionit/web.Dockerfile
+            file: images/captionit/web.Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/CaptionIt
             app_ref: ${{ inputs.captionit_ref || 'main' }}
             revision_key: captionit_revision
