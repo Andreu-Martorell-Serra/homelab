@@ -7,7 +7,7 @@ marcar a [la checklist](checklist.md) fins que les hagis executat.
 ## 1. Compose i biblioteca
 
 Jellyfin viu a `compose/apps/jellyfin.yml`, inclòs per `compose.yaml` i activat
-amb el perfil `music`. La imatge oficial `jellyfin/jellyfin:12.4.0` és
+amb el perfil `music`. La imatge oficial `jellyfin/jellyfin:12.4` és
 multi-arquitectura i inclou `linux/arm64`, l'arquitectura de la Pi. No publica
 ports a l'host: només és accessible a través dels proxies Caddy.
 

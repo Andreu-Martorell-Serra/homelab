@@ -59,7 +59,7 @@ done
 for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app \
          homelab-captionit-db homelab-captionit-api homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
-         homelab-apache-php homelab-tomcat; do
+         homelab-apache-php homelab-tomcat homelab-jellyfin; do
     if ! st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null)"; then
         st=missing
     fi

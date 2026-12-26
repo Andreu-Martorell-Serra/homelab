@@ -1,6 +1,6 @@
 services:
   jellyfin:
-    image: jellyfin/jellyfin:12.4.0
+    image: jellyfin/jellyfin:12.4
     container_name: homelab-jellyfin
     profiles: ["music"]
     restart: unless-stopped
@@ -28,6 +28,12 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
     mem_limit: 1g
     cpus: 2.0
     pids_limit: 256
