@@ -1,12 +1,12 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-  Configura el recurs SMB HomelabBackups a %OFFSITE_BACKUP_DIR% per a la copia
+  Configura un recurs SMB per a la copia
   offsite de restic de la Raspberry Pi, amb usuari local limitat i regles de
   tallafocs nomes per al perfil Private/LAN.
 
 .DESCRIPTION
-  - Crea %OFFSITE_BACKUP_DIR% si no existeix.
+  - Crea la carpeta de destinacio si no existeix.
   - Crea l'usuari local homelab-backup amb una contrasenya aleatoria forta
     (no es mostra mai per consola).
   - Comparteix la carpeta com a HomelabBackups amb permisos nomes per a aquest
@@ -16,12 +16,12 @@
     per Git) i, si la clau SSH de la Pi funciona, les instal-la a la Pi a
     /etc/homelab/smb-backup.credentials (600 root).
 
-  No modifica D:\GIT ni WindowsImageBackupOLD.
+  No modifica altres carpetes de l'host.
 #>
 [CmdletBinding()]
 param(
     [string]$ShareName = 'HomelabBackups',
-    [string]$Folder = '%OFFSITE_BACKUP_DIR%',
+    [string]$Folder = (Join-Path $env:USERPROFILE 'HomelabBackups'),
     [string]$UserName = 'homelab-backup',
     [string]$CredentialsOut,
     [string]$LogPath,
@@ -171,12 +171,6 @@ New-NetFirewallRule -DisplayName $fwNamePing -Description 'Permet ping (ICMPv4 e
     -Direction Inbound -Action Allow -Protocol ICMPv4 -IcmpType 8 -Profile Private -RemoteAddress LocalSubnet -Enabled True | Out-Null
 Write-Info "Tallafocs: regles $fwNameSmb i $fwNamePing actives nomes a Private/LocalSubnet"
 
-$pcIp = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias 'Ethernet' -ErrorAction SilentlyContinue |
-    Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress
-if ($pcIp) {
-    Write-Info "IP LAN del PC: $pcIp"
-}
-
 # 5) Instal-lacio automatica de les credencials a la Pi per SSH (opcional pero per defecte)
 $deployed = $false
 if (-not $SkipPiDeploy) {
@@ -213,7 +207,7 @@ if ($deployed) {
         Write-Info "AVIS: la primera sincronitzacio offsite ha fallat (exit $LASTEXITCODE); revisa journalctl -t homelab-offsite a la Pi"
     }
 } else {
-    Write-Info "No s'ha pogut instal-lar automaticament a la Pi. Copia $CredentialsOut a /etc/homelab/smb-backup.credentials (chmod 600) des de l'usuari homelab-admin."
+    Write-Info "No s'ha pogut instal-lar automaticament a la Pi. Copia les credencials a /etc/homelab/smb-backup.credentials (chmod 600) des del compte administrador del host."
 }
 
 Write-Info "Fet. No s'ha mostrat cap contrasenya."

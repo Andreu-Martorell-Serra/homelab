@@ -22,14 +22,10 @@
     --databases "$MYSQL_DATABASE"` (només `drawingsdb`, no tot el sistema
     `mysql`) i `pg_dumpall --clean --if-exists` segons contenidors actius.
   - Rutes crítiques del NAS que triïs (`CRITICAL_NAS_PATHS`, separades per
-    espais). Actualment `"/srv/nas/IMG"` (el vídeo existent); la resta de
-    `/srv/nas` no es copia fins que s'hi afegeixin carpetes crítiques. La
-    microSD no pot contenir tot el NVMe (~500 GB): afegeix-hi només carpetes
-    crítiques existents (p. ex. `/srv/nas/general/documents`) sense espais als
-    noms.
-  - **Còpia offsite 3-2-1:** el repositori restic es sincronitza cada matí cap
-    al PC Windows (recurs SMB `HomelabBackups` → `%OFFSITE_BACKUP_DIR%`); vegeu
-    la secció «Còpia offsite al PC Windows».
+    espais). La resta de `/srv/nas` no es copia automàticament. Afegeix només
+    carpetes crítiques existents i sense espais als noms.
+  - **Còpia offsite 3-2-1:** el repositori restic es pot sincronitzar cap a un
+    host de confiança mitjançant SMB; vegeu la secció corresponent.
 - **Què NO es copia**: `/var/lib/docker` sencer (imatges es reconstrueixen),
   `/proc`, `/sys`, `/dev`, `/tmp`, `/mnt/backup-sd`, cau de restic, i els
   volums grans no crítics del NAS.
@@ -120,11 +116,11 @@ d'escriptura.
 
 Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
 
-## Còpia offsite al PC Windows (3-2-1)
+## Còpia offsite amb SMB (3-2-1)
 
-- **Destí:** `%OFFSITE_BACKUP_DIR%` del PC Windows (`192.0.2.10`, xarxa
-  privada/LAN), compartit per SMB com a `HomelabBackups`. El repo restic es
-  copia a `%OFFSITE_BACKUP_DIR%\restic\homelab\`.
+- **Destí:** una carpeta en un host Windows o compatible amb SMB, compartida
+  amb el nom definit a `OFFSITE_SHARE`. El repositori restic es copia al
+  subdirectori `OFFSITE_SUBDIR`.
 - **Usuari i seguretat:** usuari local limitat `homelab-backup` amb accés
   només al recurs compartit i ACL NTFS restringida (SYSTEM, Administradors i
   `homelab-backup`). El tallafocs de Windows obre només TCP 445 i ICMPv4 echo
@@ -137,16 +133,16 @@ Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
   `scripts/backup.env.example`): `OFFSITE_ENABLED=1`, `OFFSITE_HOST`,
   `OFFSITE_SHARE`, `OFFSITE_MOUNT=/mnt/homelab-pc-backup`,
   `OFFSITE_SMB_CREDENTIALS`, `OFFSITE_SUBDIR=restic/homelab`.
-- **Horari:** `homelab-offsite.timer` diari a les 11:30 (després del backup
-  local de les 03:30). `scripts/sync-offsite.sh` comprova ping i TCP 445; si
-  el PC està apagat o inaccessible surt amb èxit sense fer fallar el backup
+- **Horari:** `homelab-offsite.timer` s'executa segons la configuració
+  instal·lada. `scripts/sync-offsite.sh` comprova ping i TCP 445; si
+  el destí està apagat o inaccessible surt amb èxit sense fer fallar el backup
   local. Si respon, munta SMB 3 amb xifrat (`seal`), sincronitza amb `rsync`
   (excloent `locks/`), verifica que els snapshots coincideixin i executa
   `restic check --no-lock` sobre la còpia abans de desmuntar.
-- **Configurar el PC:** executar una vegada `scripts/setup-windows-backup-share.ps1`
-  en una PowerShell d'administrador; crea l'usuari, el recurs, les regles de
-  tallafocs i les credencials, i intenta instal·lar-les a la Pi per SSH. No
-  toca `D:\GIT` ni `WindowsImageBackupOLD`.
+- **Configurar Windows:** executar `scripts/setup-windows-backup-share.ps1` en
+  una PowerShell d'administrador; crea l'usuari, el recurs, les regles de
+  tallafocs i les credencials, i intenta instal·lar-les a la Pi per SSH. La
+  carpeta de destinació es pot personalitzar amb els paràmetres de l'script.
 - **Recuperar des de la còpia offsite:** muntar el recurs SMB a la Pi amb
   `mount.cifs` i apuntar `RESTIC_REPOSITORY` a
   `/mnt/homelab-pc-backup/restic/homelab`; cal la mateixa contrasenya de restic
@@ -156,10 +152,9 @@ Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
 
 ## Bones pràctiques i límits de la SD
 
-- La microSD és un destí local: si la Pi o la SD moren alhora, cal la còpia
-  offsite. Per complir 3-2-1, el repo restic es copia cada matí al PC Windows
-  (`%OFFSITE_BACKUP_DIR%`) segons la secció anterior; el PC ha d'estar engegat a
-  les 11:30 o la còpia s'omet fins a l'endemà.
+- La microSD és un destí local: si l'host o la SD fallen alhora, cal una còpia
+  offsite. Configura el host de destinació a `OFFSITE_HOST`; si no és accessible,
+  la còpia s'omet segons el comportament descrit anteriorment.
 - No facis servir la SD com a swap ni per a logs; només per al repo restic.
 - Vigila l'ocupació: `restic stats --mode raw-data`, `df -h /mnt/backup-sd`.
   La rotació per espai allibera snapshots antics segons els llindars, però si
@@ -190,8 +185,8 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
 
 ### Cas B — Recuperació completa en NVMe nou / Pi nova
 
-1. Instal·la Raspberry Pi OS Lite 64-bit al NVMe nou amb usuari `homelab-admin` i la
-   mateixa clau SSH. Instal·la paquets base:
+1. Instal·la Raspberry Pi OS Lite 64-bit al NVMe nou amb un usuari
+   administrador i la clau SSH corresponent. Instal·la paquets base:
    `sudo apt update && sudo apt install -y restic ufw fail2ban git curl lvm2`
    i Docker Engine + Compose plugin amb `curl -fsSL https://get.docker.com | sudo sh`.
 2. Insereix la microSD de backups i munta-la a `/mnt/backup-sd`:

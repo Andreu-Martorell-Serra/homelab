@@ -23,8 +23,13 @@ if [[ -f "$ENV_FILE" ]]; then
     set -a; source "$ENV_FILE"; set +a
 fi
 
-LAN_CIDR="${LAN_CIDR:-192.0.2.10/24}"
-LAN_IFACE="${LAN_IFACE:-eth0}"
+LAN_CIDR="${LAN_CIDR:-}"
+LAN_IFACE="${LAN_IFACE:-}"
+
+if [[ -z "$LAN_CIDR" || -z "$LAN_IFACE" ]]; then
+    echo "ERROR: defineix LAN_CIDR i LAN_IFACE a .env abans d'aplicar les regles." >&2
+    exit 1
+fi
 
 command -v iptables >/dev/null 2>&1 || { echo "ERROR: iptables no instal·lat" >&2; exit 1; }
 if ! iptables -nL DOCKER-USER >/dev/null 2>&1; then

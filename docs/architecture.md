@@ -1,12 +1,15 @@
 # Arquitectura lògica i decisions de disseny
 
+Les adreces i dominis entre claudàtors són valors de configuració, no dades de
+producció.
+
 ## 1. Flux de domini únic i rutes públiques
 
 ```text
 Client (navegador) ──HTTPS──► Router :443 ──► Caddy públic (container)
                                               │
                          Host: DOMAIN ────────┤
-                         (example.com)
+                         (<DOMAIN>)
                                               ├─ /files/    → filebrowser:8080 (baseURL /files)
                                               ├─ /barcodes/ → barcodes:8080 (imatge prefixada)
                                               ├─ /drawings/ → drawings-app:8080 (X-Forwarded-Prefix)
@@ -27,23 +30,22 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 
 ### Domini, DDNS i rutes
 
-1. **Domini públic únic**: `DOMAIN=example.com` (DuckDNS gratuït).
+1. **Domini públic únic**: defineix `DOMAIN` amb un domini que controlis.
    No hi ha subdominis públics: tot el que s'exposa a Internet viu sota el
    mateix domini amb prefixos de ruta:
-   - `https://example.com/files/` → FileBrowser
-   - `https://example.com/barcodes/` → Barcodes
-   - `https://example.com/drawings/` → DRAWINGS
-   - `https://example.com/captionit/` → CaptionIt (web + API Java)
+   - `https://<DOMAIN>/files/` → FileBrowser
+   - `https://<DOMAIN>/barcodes/` → Barcodes
+   - `https://<DOMAIN>/drawings/` → DRAWINGS
+   - `https://<DOMAIN>/captionit/` → CaptionIt (web + API Java)
    - qualsevol altra ruta (incloent `/`, `/api/`, `/postgrest/`, `/sse/` i les
      formes sense barra final, que redirigeixen 308 a la forma amb `/`) retorna
      **404**.
 2. **DDNS DuckDNS**: `scripts/ddns-update.sh` + `systemd/homelab-ddns.timer`
    consulten la IP pública i actualitzen el registre `A` de
-   `example.com`. El domini (sense `.duckdns.org`) i el token es
-   llegeixen de `/etc/homelab/ddns.env` (`chmod 600`), mai del repositori ni de
-   `.env`. A Windows/proves locals hi ha una còpia a `.local-secrets/ddns.env`
-   (ignorada per Git). Caddy emet i renova el certificat Let's Encrypt per
-   HTTP-01 (cal port 80 obert i DNS apuntant a la IP pública).
+   el domini configurat. El domini i el token es llegeixen de
+   `/etc/homelab/ddns.env` (`chmod 600`), mai del repositori ni de `.env`.
+   Caddy emet i renova el certificat Let's Encrypt per HTTP-01 (cal port 80
+   obert i DNS apuntant a la IP pública).
 3. **Panells només LAN**: AdGuard Home, Uptime Kuma i Homepage no tenen cap
    ruta al Caddy públic. Els serveix `caddy-local` (`proxy/Caddyfile.local`)
    escoltant només `${LAN_IP}:8080` en HTTP pla, sense ACME ni sortida a
@@ -76,31 +78,17 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
   HTTP-01, caldrà una imatge de Caddy amb el mòdul DNS del proveïdor (DNS-01).
   La base actual no ho requereix.
 
-### CGNAT / IPv4 dinàmica
+### CGNAT i adreces dinàmiques
 
-- **Topologia actual (doble NAT resolt amb doble forwarding):** Movistar HGU
-  GPT-2742GX4X5v6 (`192.0.2.10`) amb WAN pública `203.0.113.81` (PPPoE, sense
-  CGNAT) → TP-Link Archer AX10 / AX1500 (`192.0.2.10`, WAN `192.0.2.10`) →
-  Raspberry Pi 5 (`192.0.2.10`, xarxa `192.0.2.10/24`).
-- **Port forwarding:** a l'HGU ja hi ha actives `Caddy-80` (`80/TCP` →
-  `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`), i a l'AX10
-  també hi ha actives `Caddy-80` (`80/TCP` → `192.0.2.10`) i `Caddy-443`
-  (`443/TCP+UDP` → `192.0.2.10`) des del 24/12/2026. La reserva DHCP de
-  `192.0.2.10` a l'HGU ja està feta (23/12/2026). La reserva DHCP de
-  `192.0.2.10` per a la MAC Ethernet `XX:XX:XX:XX:XX:XX` de la Pi a l'AX10
-  també està activa.
-- **IPv4 dinàmica:** si la IPv4 pública canvia, el timer DDNS manté
-  `example.com` apuntant-hi.
-- **CGNAT:** no aplica ara mateix; la WAN de l'HGU coincideix amb la IP
-  pública. Si algun dia l'ISP hi posa CGNAT (WAN `100.64.0.0/10` o privada),
-  caldrà demanar IP pública/bridge o passar a les alternatives següents.
-- **CGNAT amb IPv6 pública** (alternativa futura): publica `AAAA` al DDNS i obre
-  només IPv6 al router; Let's Encrypt pot validar per IPv6 si el port 80 hi és
-  accessible. Si no hi ha IPv6 entrant, caldrà túnel.
-- **CGNAT sense IPv6 entrant** (alternativa futura): Cloudflare Tunnel
-  (`cloudflared`, gratuït; el dimoni és OSS) o una VPN (WireGuard/Tailscale
-  free tier). En aquest cas Caddy pot continuar fent de proxy intern i el túnel
-  publica només les rutes necessàries. No és la configuració base.
+- Comprova amb el proveïdor si l'adreça WAN és accessible des d'Internet. Si
+  hi ha NAT addicional o CGNAT, el reenviament de ports pot no ser suficient.
+- Si l'adreça pública és dinàmica, configura un proveïdor DDNS i desa el seu
+  token només al fitxer local protegit indicat a la documentació d'instal·lació.
+- Quan hi ha una adreça pública entrant, reenvia només HTTP/HTTPS al proxy.
+  No reenviïs ports d'administració, DNS ni bases de dades.
+- Amb IPv6, publica només els registres i ports necessaris i aplica un
+  tallafocs equivalent. Si no hi ha connectivitat entrant, considera una VPN o
+  un túnel gestionat en lloc d'obrir més ports.
 
 ## 2. Xarxes Docker i aïllament
 
@@ -198,11 +186,9 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | Tomcat | 768 MB | WAR Java (plantilla, no engegar amb la resta) |
 | SO + Docker + agents | ~0,7 GB | |
 
-El pressupost orientatiu dels serveis més SO és ~5,5–6,0 GB; no inclou les
-plantilles Apache/PHP i Tomcat, que són opcionals i no s'han d'aixecar amb la
-resta. El consum real estimat és ~1,8–3,2 GB en repòs, ~2,6–4,5 GB amb poc
-trànsit i ~3,7–6,0 GB amb 10 usuaris simultanis per app. Són estimacions, no
-mesures de la Pi; vegeu el detall i les hipòtesis a `README.md` i `PENDENTS.md`.
+Els límits són valors inicials de referència, no mesures de rendiment. Ajusta'ls
+al maquinari i a la càrrega real; les plantilles Apache/PHP i Tomcat són
+opcionals i no s'han d'aixecar amb la resta sense recursos suficients.
 
 ## 4. Fitxers: FileBrowser
 

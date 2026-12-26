@@ -142,7 +142,7 @@ fi
 
 # AdGuard DNS (dins del contenidor, si està desplegat)
 if [[ "$(docker inspect -f '{{.State.Running}}' homelab-adguard 2>/dev/null || echo false)" == "true" ]]; then
-    if docker exec homelab-adguard nslookup example.com 127.0.0.1 >/dev/null 2>&1; then
+    if docker exec homelab-adguard nslookup "${DOMAIN:-example.com}" 127.0.0.1 >/dev/null 2>&1; then
         ok "AdGuard resol DNS a 127.0.0.1:53"
     else
         fail "AdGuard no resol DNS (revisa la configuració inicial/upstreams)"

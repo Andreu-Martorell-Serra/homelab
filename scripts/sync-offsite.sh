@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Còpia offsite del repositori restic cap al PC Windows via SMB.
-# El PC ha de tenir el recurs compartit HomelabBackups apuntant a %OFFSITE_BACKUP_DIR%.
+# El host remot ha de tenir el recurs compartit definit a backup.env.
 # Si el PC està apagat o inaccessible, surt netament sense fer fallar el backup local.
 set -euo pipefail
 
@@ -24,7 +24,7 @@ RESTIC_REPO="${RESTIC_REPO:-${BACKUP_MOUNT}/restic/homelab}"
 RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-/etc/homelab/restic-password}"
 
 OFFSITE_ENABLED="${OFFSITE_ENABLED:-1}"
-OFFSITE_HOST="${OFFSITE_HOST:-192.0.2.10}"
+OFFSITE_HOST="${OFFSITE_HOST:-}"
 OFFSITE_SHARE="${OFFSITE_SHARE:-HomelabBackups}"
 OFFSITE_MOUNT="${OFFSITE_MOUNT:-/mnt/homelab-pc-backup}"
 OFFSITE_SMB_CREDENTIALS="${OFFSITE_SMB_CREDENTIALS:-/etc/homelab/smb-backup.credentials}"
@@ -36,6 +36,10 @@ log() { logger -t homelab-offsite "$*" 2>/dev/null || true; echo "$*"; }
 if [[ "$OFFSITE_ENABLED" != "1" ]]; then
     log "Còpia offsite desactivada (OFFSITE_ENABLED=$OFFSITE_ENABLED)"
     exit 0
+fi
+if [[ -z "$OFFSITE_HOST" ]]; then
+    log "ERROR: defineix OFFSITE_HOST a $ENV_FILE quan OFFSITE_ENABLED=1"
+    exit 1
 fi
 
 mountpoint -q "$BACKUP_MOUNT" || { log "ERROR: $BACKUP_MOUNT no està muntat; còpia offsite cancel·lada"; exit 1; }

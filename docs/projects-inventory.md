@@ -1,10 +1,13 @@
-# Inventari dels projectes de `C:\GIT` i encaix al homelab
+# Inventari dels projectes i encaix al homelab
 
-Revisió feta sobre els repositoris locals. Cap d'ells és un servei de producció
-acabat; cal adaptar secrets, variables d'entorn i exposició segons els fitxers
-d'aquest repo.
+Aquest inventari resumeix els repositoris d'aplicació i com s'integren en
+aquesta infraestructura. Revisa les versions i variables d'entorn de cada
+aplicació abans de desplegar-la.
 
-| Projecte | Stack | Estat local | Encaix al servidor |
+Les adreces `192.0.2.0/24` de les taules són exemples reservats per a
+documentació; substitueix-les pels valors de la teva LAN.
+
+| Projecte | Stack | Build / capacitats | Encaix en aquesta infraestructura |
 | --- | --- | --- | --- |
 | **Barcodes** | Java 25, servidor HTTP propi, web estàtica, Dockerfile multietapa, `/health` | Llest per contenidor | Servei `barcodes` a `compose/apps/barcodes.yml`, xarxa `edge`, memòria 512 MB. Imatge pròpia `images/barcodes/Dockerfile` que adapta els recursos estàtics i `/api/*` al prefix públic `/barcodes` (repositori font intacte). Públic a `https://<DOMAIN>/barcodes/`. |
 | **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Aplicació amb autenticació per sessió, permisos de lectura/escriptura, versions amb control optimista de concurrència, SSE amb heartbeat i sincronització familiar de versions, gestos multitouch i i18n CA/EN | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`; `SESSION_COOKIE_SECURE=true`. Imatge pròpia `images/drawings/Dockerfile` adapta les rutes JS i l'historial del navegador al prefix públic `/drawings`; Caddy hi afegeix `X-Forwarded-Prefix: /drawings`. Públic a `https://<DOMAIN>/drawings/`. |
@@ -15,7 +18,7 @@ d'aquest repo.
 
 ## Domini/ports per defecte proposats
 
-Domini públic únic: `DOMAIN` (`example.com` a DuckDNS). Els serveis
+Domini públic únic: defineix `DOMAIN` amb el teu proveïdor DNS. Els serveis
 públics pengen de rutes sota aquest domini; la resta són noms només LAN servits
 per `caddy-local` a `LAN_IP:8080`.
 

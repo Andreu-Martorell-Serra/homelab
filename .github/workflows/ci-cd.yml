@@ -23,14 +23,14 @@ on:
         default: false
         type: boolean
       release_tag:
-        description: Tag immutable per a publicació
+        description: Tag nou immutable (obligatori quan publish és true)
         required: false
-        default: manual-YYYYMMDD-1
+        default: ''
         type: string
       deploy_tag:
-        description: Tag immutable per a desplegament
+        description: Tag immutable que es desplegarà (obligatori quan deploy és true)
         required: false
-        default: manual-YYYYMMDD-1
+        default: ''
         type: string
       barcodes_ref:
         description: Ref de Barcodes
@@ -72,9 +72,48 @@ jobs:
       - name: Validar whitespace
         run: git diff --check
 
+  resolve-app-refs:
+    name: Resoldre revisions de les aplicacions
+    runs-on: ubuntu-latest
+    outputs:
+      barcodes_sha: ${{ steps.revisions.outputs.barcodes_sha }}
+      drawings_sha: ${{ steps.revisions.outputs.drawings_sha }}
+      captionit_sha: ${{ steps.revisions.outputs.captionit_sha }}
+    steps:
+      - name: Checkout Barcodes
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/Barcodes
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'barcodes' && (github.event.client_payload.sha || github.event.client_payload.ref) || inputs.barcodes_ref || 'main' }}
+          path: apps/Barcodes
+          persist-credentials: false
+      - name: Checkout DRAWINGS
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/DRAWINGS
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'drawings' && (github.event.client_payload.sha || github.event.client_payload.ref) || inputs.drawings_ref || 'main' }}
+          path: apps/DRAWINGS
+          persist-credentials: false
+      - name: Checkout CaptionIt
+        uses: actions/checkout@v4
+        with:
+          repository: Andreu-Martorell-Serra/CaptionIt
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'captionit' && (github.event.client_payload.sha || github.event.client_payload.ref) || inputs.captionit_ref || 'main' }}
+          path: apps/CaptionIt
+          persist-credentials: false
+      - name: Capture immutable app revisions
+        id: revisions
+        shell: bash
+        run: |
+          echo "barcodes_sha=$(git -C apps/Barcodes rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "drawings_sha=$(git -C apps/DRAWINGS rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "captionit_sha=$(git -C apps/CaptionIt rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build-arm64:
     name: Build arm64 ${{ matrix.package }}
-    needs: validate-infra
+    needs:
+      - validate-infra
+      - resolve-app-refs
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -103,21 +142,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Andreu-Martorell-Serra/Barcodes
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'barcodes' && github.event.client_payload.ref || inputs.barcodes_ref || 'main' }}
+          ref: ${{ needs.resolve-app-refs.outputs.barcodes_sha }}
           path: apps/Barcodes
           persist-credentials: false
       - name: Checkout DRAWINGS
         uses: actions/checkout@v4
         with:
           repository: Andreu-Martorell-Serra/DRAWINGS
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'drawings' && github.event.client_payload.ref || inputs.drawings_ref || 'main' }}
+          ref: ${{ needs.resolve-app-refs.outputs.drawings_sha }}
           path: apps/DRAWINGS
           persist-credentials: false
       - name: Checkout CaptionIt
         uses: actions/checkout@v4
         with:
           repository: Andreu-Martorell-Serra/CaptionIt
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'captionit' && github.event.client_payload.ref || inputs.captionit_ref || 'main' }}
+          ref: ${{ needs.resolve-app-refs.outputs.captionit_sha }}
           path: apps/CaptionIt
           persist-credentials: false
       - name: Setup QEMU
@@ -136,13 +175,21 @@ jobs:
 
   publish:
     name: Publicar GHCR
-    needs: build-arm64
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs:
+      - build-arm64
+      - resolve-app-refs
+    if: >-
+      ${{
+        github.event_name == 'repository_dispatch' ||
+        (github.event_name == 'workflow_dispatch' && inputs.publish)
+      }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     environment: ghcr-production
+    outputs:
+      release_tag: ${{ steps.release.outputs.release_tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -151,28 +198,24 @@ jobs:
             context: apps/Barcodes
             file: images/barcodes/Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/Barcodes
-            app_ref: ${{ inputs.barcodes_ref || 'main' }}
             revision_key: barcodes_revision
             cache_scope: barcodes-arm64
           - package: drawings
             context: apps/DRAWINGS
             file: images/drawings/Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/DRAWINGS
-            app_ref: ${{ inputs.drawings_ref || 'main' }}
             revision_key: drawings_revision
             cache_scope: drawings-arm64
           - package: captionit-api
             context: apps/CaptionIt/backend
             file: apps/CaptionIt/backend/Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/CaptionIt
-            app_ref: ${{ inputs.captionit_ref || 'main' }}
             revision_key: captionit_revision
             cache_scope: captionit-api-arm64
           - package: captionit-web
             context: apps/CaptionIt/frontend
             file: images/captionit/web.Dockerfile
             source: https://github.com/Andreu-Martorell-Serra/CaptionIt
-            app_ref: ${{ inputs.captionit_ref || 'main' }}
             revision_key: captionit_revision
             cache_scope: captionit-web-arm64
     steps:
@@ -182,21 +225,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Andreu-Martorell-Serra/Barcodes
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'barcodes' && github.event.client_payload.ref || inputs.barcodes_ref || 'main' }}
+          ref: ${{ needs.resolve-app-refs.outputs.barcodes_sha }}
           path: apps/Barcodes
           persist-credentials: false
       - name: Checkout DRAWINGS
         uses: actions/checkout@v4
         with:
           repository: Andreu-Martorell-Serra/DRAWINGS
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'drawings' && github.event.client_payload.ref || inputs.drawings_ref || 'main' }}
+          ref: ${{ needs.resolve-app-refs.outputs.drawings_sha }}
           path: apps/DRAWINGS
           persist-credentials: false
       - name: Checkout CaptionIt
         uses: actions/checkout@v4
         with:
           repository: Andreu-Martorell-Serra/CaptionIt
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.app == 'captionit' && github.event.client_payload.ref || inputs.captionit_ref || 'main' }}
+          ref: ${{ needs.resolve-app-refs.outputs.captionit_sha }}
           path: apps/CaptionIt
           persist-credentials: false
       - name: Capture app revisions
@@ -206,9 +249,48 @@ jobs:
           echo "barcodes_revision=$(git -C apps/Barcodes rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "drawings_revision=$(git -C apps/DRAWINGS rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "captionit_revision=$(git -C apps/CaptionIt rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Resolve immutable release tag
+        id: release
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_APP: ${{ github.event.client_payload.app }}
+          DISPATCH_SHA: ${{ github.event.client_payload.sha || github.event.client_payload.ref }}
+          BARCODES_SHA: ${{ needs.resolve-app-refs.outputs.barcodes_sha }}
+          DRAWINGS_SHA: ${{ needs.resolve-app-refs.outputs.drawings_sha }}
+          CAPTIONIT_SHA: ${{ needs.resolve-app-refs.outputs.captionit_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "$EVENT_NAME" == "repository_dispatch" ]]; then
+            if [[ ! "$DISPATCH_APP" =~ ^(barcodes|drawings|captionit)$ ]] ||
+               [[ ! "$DISPATCH_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "Payload de repository_dispatch no vàlid"
+              exit 1
+            fi
+            case "$DISPATCH_APP" in
+              barcodes) resolved_sha="$BARCODES_SHA" ;;
+              drawings) resolved_sha="$DRAWINGS_SHA" ;;
+              captionit) resolved_sha="$CAPTIONIT_SHA" ;;
+            esac
+            if [[ "$DISPATCH_SHA" != "$resolved_sha" ]]; then
+              echo "La revisió de l'aplicació no coincideix amb el payload"
+              exit 1
+            fi
+            release_tag="dispatch-${DISPATCH_APP}-${BARCODES_SHA:0:12}-${DRAWINGS_SHA:0:12}-${CAPTIONIT_SHA:0:12}-${RUN_ID}-${RUN_ATTEMPT}"
+          else
+            release_tag="$INPUT_TAG"
+          fi
+          if [[ ! "$release_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] ||
+             [[ "$release_tag" == "latest" ]]; then
+            echo "Tag immutable no vàlid"
+            exit 1
+          fi
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
       - name: Validate release tag
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ steps.release.outputs.release_tag }}
         shell: bash
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] ||
@@ -234,14 +316,14 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ghcr.io/andreu-martorell-serra/homelab-${{ matrix.package }}:${{ inputs.release_tag }}
+            ghcr.io/andreu-martorell-serra/homelab-${{ matrix.package }}:${{ steps.release.outputs.release_tag }}
             ghcr.io/andreu-martorell-serra/homelab-${{ matrix.package }}:latest
           labels: |
             org.opencontainers.image.source=${{ matrix.source }}
             org.opencontainers.image.revision=${{ steps.app_refs.outputs[matrix.revision_key] }}
-            org.opencontainers.image.version=${{ inputs.release_tag }}
+            org.opencontainers.image.version=${{ steps.release.outputs.release_tag }}
             io.homelab.workflow.revision=${{ github.sha }}
-            io.homelab.app.ref=${{ matrix.app_ref }}
+            io.homelab.app.ref=${{ steps.app_refs.outputs[matrix.revision_key] }}
           cache-from: type=gha,scope=${{ matrix.cache_scope }}
           cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
 
@@ -254,10 +336,19 @@ jobs:
     if: >-
       ${{
         always() &&
-        inputs.deploy &&
         needs.validate-infra.result == 'success' &&
         needs.build-arm64.result == 'success' &&
-        (!inputs.publish || needs.publish.result == 'success')
+        (
+          (
+            github.event_name == 'repository_dispatch' &&
+            needs.publish.result == 'success'
+          ) ||
+          (
+            github.event_name == 'workflow_dispatch' &&
+            inputs.deploy &&
+            (!inputs.publish || needs.publish.result == 'success')
+          )
+        )
       }}
     runs-on:
       - self-hosted
@@ -265,10 +356,19 @@ jobs:
       - ARM64
     permissions:
       contents: read
+      packages: read
     environment: homelab-production
     env:
-      DEPLOY_TAG: ${{ inputs.deploy_tag }}
+      DEPLOY_TAG: ${{ github.event_name == 'repository_dispatch' && needs.publish.outputs.release_tag || inputs.deploy_tag }}
     steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/homelab-ghcr-${{ github.run_id }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Validate deploy tag
         shell: bash
         run: |
@@ -279,5 +379,16 @@ jobs:
           fi
       - name: Deploy immutable tag
         shell: bash
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/homelab-ghcr-${{ github.run_id }}
         run: |
           bash /opt/homelab/scripts/deploy-ghcr.sh --tag "$DEPLOY_TAG"
+      - name: Remove temporary registry credentials
+        if: always()
+        shell: bash
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/homelab-ghcr-${{ github.run_id }}
+        run: |
+          if [[ -d "$DOCKER_CONFIG" ]]; then
+            rm -rf -- "$DOCKER_CONFIG"
+          fi

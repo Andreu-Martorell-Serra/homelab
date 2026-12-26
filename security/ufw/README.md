@@ -65,8 +65,8 @@ Comprovacions:
 ```bash
 sudo iptables -S DOCKER-USER
 sudo iptables -S HOMELAB-DOCKER-USER
-# Des d'un client LAN (ha de resoldre):
-nslookup example.com 192.0.2.10
+# Amb els valors reals de .env, des d'un client LAN:
+nslookup "$DOMAIN" "$LAN_IP"
 # Des de fora de la LAN / WAN (53/tcp, 53/udp i 8080/tcp NO han de respondre):
 nc -zv -w 3 <IP_PUBLICA> 53
 nc -zv -w 3 <IP_PUBLICA> 8080

@@ -1,66 +1,51 @@
-# Publicació del repositori i accés al NAS
+# Seguretat, privacitat i publicació
 
-## Objectiu
+## Abast
 
-El repositori es vol poder fer públic com a mostra de les aplicacions i de la
-configuració del homelab. Ha de contenir codi, exemples i documentació
-reutilitzable, però no secrets, còpies de dades ni detalls que identifiquin o
-facilitin atacar la xarxa de casa. Fer públic el codi **no** vol dir fer públic
-el contingut del NAS.
+Aquest repositori descriu infraestructura i serveis autogestionats. La seva
+preparació tècnica no canvia la visibilitat de GitHub: només l'amo del
+repositori pot decidir si i quan fer-lo públic.
 
-## Estat de la revisió
+Les adreces de la documentació són exemples reservats. Els valors de producció
+han de residir en fitxers locals ignorats per Git o en secrets d'Actions, mai
+en fitxers versionats, commits, captures o logs.
 
-- `.env`, `.local-secrets/` i `CREDENCIALS.txt` són ignorats per Git; a la
-  revisió actual no apareixen entre els fitxers versionats. `.env.example` és
-  l'únic fitxer d'aquest tipus versionat, però cal treure'n també les
-  referències a l'usuari local abans de publicar.
-- Abans de publicar, cal revisar l'historial complet de Git, fitxers nous,
-  captures, logs, còpies, claus i valors de `.env.example`; ignorar un fitxer
-  ara no elimina una còpia que s'hagués afegit a un commit antic.
-- **El repositori actual encara no és apte per fer públic:** la documentació
-  conté l'adreça IP pública, models i adreces dels routers, noms d'usuari i
-  passos operatius específics de la xarxa de casa. Abans de canviar la
-  visibilitat, substitueix aquests valors per exemples (`example.com`,
-  `192.0.2.0/24`, `<LAN_IP>`, `<USUARI>`) o mou els detalls estrictament
-  operatius a documentació privada no versionada. El domini públic es manté als
-  enllaços de servei perquè són intencionadament públics; confirma que vols
-  divulgar-lo abans de publicar.
+## Estat de publicació
 
-## Enllaços dels serveis
+Abans de canviar la visibilitat, comprova:
 
-Els enllaços públics previstos són:
+- contingut actual, branques, tags, missatges i blobs de tot l'historial;
+- `.env`, `.local-secrets/`, fitxers de credencials, dades, logs i backups;
+- captures, exemples, dominis, adreces IP, MAC, noms d'usuari i correus;
+- secrets d'Actions, environments, permisos de `GITHUB_TOKEN` i accessos a
+  paquets GHCR;
+- referències a altres repositoris, dependències i artefactes publicats.
 
-- [Barcodes](https://example.com/barcodes/)
-- [DRAWINGS](https://example.com/drawings/)
-- [CaptionIt](https://example.com/captionit/)
-- [Fitxers del NAS](https://example.com/files/)
+Si es reescriu l'historial per retirar dades, s'ha d'avisar qualsevol persona
+amb un clon antic perquè el substitueixi. La reescriptura no revoca una
+credencial que ja s'hagi exposat: cal rotar-la si n'hi ha cap de confirmada.
 
-Els enllaços de Barcodes, DRAWINGS i CaptionIt són públics; el NAS no permet
-accés anònim. CaptionIt es publica a la ruta de dalt amb backend propi Java 25 +
-Spring Boot 4.2.1: cookie de sessió HttpOnly/Secure, API sota `/captionit/api`,
-SSE autenticat per sala, rol PostgreSQL `captionit_app` amb permisos mínims i
-RLS default-deny. PostgREST, el vell SSE Node i els rols `anon`/`authenticator`
-ja no es despleguen. Homepage, Uptime Kuma i AdGuard continuen només a la LAN;
-`captionit.homelab:8080` només redirigeix a la URL pública HTTPS. Revisa els
-enllaços i les rutes reals abans de publicar el README.
+## CI/CD i paquets
 
-## Accés al NAS
+Els workflows de les aplicacions envien `repository_dispatch` mitjançant el
+secret `HOMELAB_DISPATCH_TOKEN`, que s'ha de desar a GitHub i mai al codi. El
+workflow d'aquest repositori publica imatges ARM64 a GHCR i les desplega a un
+runner Linux ARM64 dedicat.
 
-FileBrowser (`/files/`) sempre ha de demanar autenticació. El registre
-d'usuaris està desactivat; només l'administrador crea comptes. Dona un compte
-individual, amb contrasenya única i forta, únicament a cada persona autoritzada.
-Configura per a cada compte només els directoris i permisos que necessita; no
-comparteixis el compte d'administrador ni habilitis accés de convidat o anònim.
-Revoca el compte quan ja no calgui. Mantén HTTPS i comprova des d'una finestra
-privada que sense iniciar sessió no es poden consultar ni descarregar fitxers.
+Els paquets poden romandre privats. El job de desplegament usa
+`GITHUB_TOKEN` amb permís de lectura i un `DOCKER_CONFIG` temporal; comprova
+que el repositori del workflow tingui accés de lectura als paquets. Revisa els
+environments `ghcr-production` i `homelab-production` i restringeix-los a la
+branca de desplegament.
 
-## Llista abans de fer públic el repositori
+## Accés als fitxers
 
-1. Substitueix o treu els detalls domèstics indicats a «Estat de la revisió».
-2. Comprova que els únics fitxers d'entorn versionats són plantilles sense
-   secrets; verifica també historial i fitxers ignorats abans d'afegir fitxers.
-3. Revisa noms, adreces, captures i exemples a tots els fitxers que es faran
-   públics. No hi incloguis dades del NAS, còpies de seguretat, logs, claus ni
-   credencials.
-4. Confirma que els serveis públics necessiten autenticació quan pertoqui i
-   que només les persones autoritzades poden entrar al NAS.
+FileBrowser sempre ha de requerir autenticació. Desactiva el registre obert,
+dona comptes individuals amb permisos mínims i revoca'ls quan deixin de ser
+necessaris. No comparteixis l'administrador ni habilitis accés anònim.
+Verifica que els fitxers no es poden consultar ni descarregar sense iniciar
+sessió.
+
+Els panells d'administració, bases de dades i DNS han de romandre a la xarxa
+local; publica únicament les rutes i els ports necessaris. No incloguis dades
+del NAS ni snapshots de restic en un repositori públic.
