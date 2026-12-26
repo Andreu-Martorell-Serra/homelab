@@ -15,11 +15,11 @@
 - **Remot Git:** `origin` → `https://github.com/Andreu-Martorell-Serra/homelab.git`
   (branca `main`). Els canvis es committen i es pugen a `origin/main`.
 - **Idioma:** documentació i respostes en **català**.
-- **Data de referència d'aquest estat:** 25/12/2026, després del primer
-  desplegament i verificació remota. La Pi és accessible per SSH a
-  `192.0.2.10` (`ssh homelab`); Docker i els serveis principals ja estan
-  desplegats. Resten la configuració completa d'Uptime Kuma i les proves
-  manuals indicades a `PENDENTS.md`.
+- **Data de referència d'aquest estat:** 26/12/2026, després del primer
+  desplegament, de la verificació remota i del tancament d'Uptime Kuma. La Pi
+  és accessible per SSH a `192.0.2.10` (`ssh homelab`); Docker i els serveis
+  principals ja estan desplegats. Els únics pendents vigents són els indicats a
+  `PENDENTS.md` (Git/CI-CD/publicació i proves funcionals/manuals).
 - **Regla d'or:** no imprimir mai secrets a la consola ni al xat. No fer
   `Get-Content .env` / `cat .env`; si cal comprovar una variable, filtrar només
   el nom, si existeix o la longitud, mai el valor.
@@ -27,7 +27,7 @@
 ## 2. Ordre de lectura recomanat
 
 1. **Aquest fitxer** (`AGENTS.md`).
-2. [`PENDENTS.md`](PENDENTS.md): estat, tasques fetes/pendents i optimitzacions.
+2. [`PENDENTS.md`](PENDENTS.md): llista única de pendents vigents.
 3. [`docs/pla-25-12.md`](docs/pla-25-12.md): **runbook d'execució del 25/12**, en
    ordre exacte i amb comandes SSH. És la guia principal per posar la Pi en marxa.
 4. [`docs/install.md`](docs/install.md): detall de cada fase d'instal·lació.
@@ -39,7 +39,7 @@
    recuperació.
 8. [`README.md`](README.md): visió general, inventari i estructura.
 
-## 3. Estat actual (25/12/2026)
+## 3. Estat actual (26/12/2026)
 
 ### Fet i verificat
 
@@ -63,19 +63,38 @@
   `192.0.2.10/24`.
 - **FileBrowser/Homepage:** `init-filebrowser.sh` executat correctament:
   admin inicialitzat, `baseURL=/files` i Command Runner desactivat. Homepage
-  està healthy, `HOMEPAGE_ALLOWED_HOSTS` inclou `home.homelab:8080` i el
-  socket proxy retorna 403 a `/images/json`.
-- **Uptime Kuma:** el compte inicial existeix, però la BD encara té 0 monitors,
-  0 notificacions i 0 status pages. Falta completar la configuració de la UI.
+  està healthy, `HOMEPAGE_ALLOWED_HOSTS` inclou `home.homelab:8080`, el socket
+  proxy retorna 403 a `/images/json` i els widgets d'AdGuard, FileBrowser i
+  Uptime Kuma carreguen; el d'Uptime Kuma mostra 11 actius, 0 caiguts i 100 %.
+- **Reinici complet (26/12/2026):** Pi reiniciada, tots els contenidors
+  principals tornen `Up/healthy` i `healthcheck.sh` dona 40 OK, 2 WARN
+  (plantilles opcionals Apache/PHP i Tomcat) i 0 FAIL.
+- **Xarxa externa (26/12/2026):** verificat des de dades mòbils que les 4
+  rutes públiques funcionen, la resta retorna 404 i només `80/tcp`, `443/tcp`
+  i `443/udp` són oberts.
+- **CaptionIt (26/12/2026):** prova funcional completa superada amb dos
+  navegadors (cookie, SSE, aïllament entre sales, 413 >16 KB, 429 i 308 a
+  `captionit.homelab:8080`) i revisió visual/funcional CA/EN; funciona
+  perfectament.
+- **Uptime Kuma (26/12/2026):** 1 usuari, SQLite i **11 monitors actius a
+  60 s** tots en verd (5 HTTP interns: Barcodes `/health`, DRAWINGS, CaptionIt
+  web, CaptionIt API `/health` i FileBrowser; DNS i TCP 53 a AdGuard a
+  `192.0.2.10`; 4 rutes HTTPS públiques `/files/`, `/barcodes/`,
+  `/drawings/` i `/captionit/`; codis acceptats `200-299`). Notificació
+  `Gmail Homelab` (SMTP `smtp.gmail.com:587`, STARTTLS, App Password del
+  gestor) activa i aplicada als 11 monitors amb prova manual verificada.
+  Status page `homelab` publicada amb el grup `Homelab` i els 11 monitors
+  (slug alineat amb `HOMEPAGE_VAR_UPTIME_KUMA_SLUG=homelab`).
+  `UPTIME_KUMA_WS_ORIGIN_CHECK` queda per defecte (`cors-like`, no bypass).
 - **Backups:** `/etc/homelab/backup.env` és mode 600 i coherent amb
-  `scripts/backup.env.example` (`CRITICAL_NAS_PATHS=""`, rotació activa). Amb
-  autorització de l'usuari, `/dev/mmcblk0p1` s'ha formatat ext4 i muntat a
-  `/mnt/backup-sd`; el repo restic té 4 snapshots, `restic check` no troba
-  errors i `homelab-backup.timer` està habilitat. El backup inicial ha creat
-  dumps SQL MySQL/PostgreSQL amb permisos 600; l'últim backup no ha donat
-  avisos/errors. La contrasenya local també existeix a
-  `.local-secrets/restic-password`; confirmar-ne la còpia al gestor de
-  contrasenyes fora de la Pi.
+  `scripts/backup.env.example` (`CRITICAL_NAS_PATHS="/srv/nas/IMG"`, rotació
+  activa, offsite activat cap al PC `192.0.2.10` SMB `HomelabBackups`).
+  `/dev/mmcblk0p1` és ext4 muntada a `/mnt/backup-sd`; el repo restic té
+  10 snapshots, `restic check` no troba errors, el test de restauració
+  MySQL/PostgreSQL ha passat i `homelab-backup.timer` i
+  `homelab-offsite.timer` (11:30) estan habilitats. La contrasenya restic és a
+  `.local-secrets/restic-password` i `/etc/homelab/restic-password`; còpia al
+  gestor de contrasenyes donada per tancada.
 - **Maquinari:** Raspberry Pi 5 8 GB, font 27 W, caixa amb refrigeració activa,
   Ethernet, SSD NVMe ~500 GB i HAT/adaptador M.2 comprovats. La imatge Raspberry
   Pi OS Lite 64-bit ja és gravada i verificada a l'SSD amb `firstrun.sh`
@@ -95,49 +114,46 @@
   - Regles de forwarding **actives a l'AX10** (24/12/2026): `Caddy-80`
     (`80/TCP` → `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` →
     `192.0.2.10`).
-  - **Pendent a l'AX10 (25/12):** només la reserva DHCP `192.0.2.10` per a
-    la MAC de la Pi.
+  - **Reserva DHCP a l'AX10:** `192.0.2.10` activa per a la MAC Ethernet
+    `XX:XX:XX:XX:XX:XX` de la Pi.
 - **Domini i DDNS (Bloc 2, fet):** `example.com` apunta a
   `203.0.113.81` (comprovat; sense AAAA antic). El token DuckDNS és només a
   `.local-secrets/ddns.env` (local) i, al servidor, a `/etc/homelab/ddns.env`
   (`chmod 600`); mai a `.env` ni a Git.
-- **SMTP / credencials (Bloc 3, fet):** Gmail SMTP amb 2FA verificada activa.
-  La contrasenya d'aplicació "Homelab Uptime Kuma" es va regenerar el 23/12/2026
-  i és al gestor de contrasenyes i a `CREDENCIALS.txt` (ignorat). Pendent només
-  aplicar-la a la UI d'Uptime Kuma el 25/12.
+- **SMTP / credencials (Bloc 3, fet i aplicat):** Gmail SMTP amb 2FA
+  verificada activa; notificació `Gmail Homelab` configurada a Uptime Kuma
+  (`smtp.gmail.com`, port `587` STARTTLS, usuari i destinatari `ACME_EMAIL`) i
+  prova manual d'enviament verificada el 26/12/2026. La contrasenya
+  d'aplicació "Homelab Uptime Kuma" es va regenerar el 23/12/2026 i és al
+  gestor de contrasenyes i a `CREDENCIALS.txt` (ignorat), mai al repo.
 - **Configuració:** `.env` local (ignorat) i còpia protegida a la Pi amb
   `LAN_IP=192.0.2.10`, `LAN_CIDR=192.0.2.10/24`, `LAN_IFACE=eth0` i els
   perfils `apps,monitoring`. Secrets no impresos.
 - **Backups restic:** `scripts/backup.sh` i `scripts/backup.env.example`
   inclouen **rotació automàtica progressiva per espai** a `/mnt/backup-sd`
   (nivells normal → estricte → mínim, amb `--keep-last >= 1`, verificació de
-  l'últim snapshot i `SPACE_PRUNE_DRY_RUN` configurable). `CRITICAL_NAS_PATHS`
-  queda **buit** fins que es creïn carpetes a FileBrowser. Vegeu §6.
+  l'últim snapshot i `SPACE_PRUNE_DRY_RUN` configurable).
+  `CRITICAL_NAS_PATHS="/srv/nas/IMG"`; la resta de `/srv/nas` no es copia fins
+  que hi hagi carpetes crítiques. Vegeu §6.
 
-### Pendent
+### Pendent (exclusivament els de `PENDENTS.md`)
 
-1. **Backups:** verificar regularment `homelab-backup.timer`, l'espai de la SD
-   i els logs. Fer un test de restauració trimestral. Mantenir `CRITICAL_NAS_PATHS`
-   buit fins que existeixin dades crítiques a `/srv/nas`.
-2. **Uptime Kuma:** configurar monitors cada 60 s, SMTP Gmail amb la
-   contrasenya d'aplicació del gestor (mai al xat), enviar una prova i crear la
-   status page amb el slug definit al `.env`.
-3. **FileBrowser/Homepage:** iniciar sessió a FileBrowser i verificar lectura i
-   escriptura; revisar que carreguin els widgets d'AdGuard, FileBrowser i
-   Uptime Kuma.
-4. **Proves manuals:** verificar reserva DHCP/DNS de l'AX10 (no consultada en
-   aquesta sessió), provar des d'una xarxa externa, CaptionIt amb dos
-   navegadors, restauració i reinici complet.
-5. **Decisió `CRITICAL_NAS_PATHS`:** de moment queda **buit** perquè
-   encara no hi ha dades pujades al NAS; els fitxers de `/srv/nas` **no** es
-   copien. Quan es creïn carpetes a FileBrowser, afegir-hi només les crítiques
-   (la primera candidata és `/srv/nas/general/documents`; després carpetes de
-   clients/projectes petits). Mantenir `SPACE_PRUNE_ENABLED=1` amb els llindars
-   per defecte. Vegeu §6.
-6. **Post-desplegament:** actualitzar `PENDENTS.md` amb els resultats reals,
-   fer el test de restauració i publicar enllaços als perfils/repositoris si
-   es vol.
-7. **Opcional no imprescindible:** prebuild arm64 amb `docker buildx` i GHCR.
+**Git, CI/CD i publicació:**
+
+- Revisar canvis locals i fer `commit`/`push` només amb aprovació explícita,
+  sense cap coautor.
+- Opcional: prebuild arm64 amb `docker buildx` i pujada a GHCR.
+- Preparar CI/CD: workflows, secret `HOMELAB_DISPATCH_TOKEN`, environments,
+  runner ARM64 i proves de desplegament.
+- Si es fa públic el repo: auditar secrets i historial Git abans de canviar la
+  visibilitat.
+- Revisar el perfil de GitHub i tots els repositoris.
+- Publicar els enllaços als perfils/repositoris si es vol.
+
+**Proves funcionals i manuals:**
+
+- DRAWINGS: login autenticat, permisos, persistència real, dues sessions/SSE en
+  temps real, visual/responsive i i18n.
 
 ## 4. Topologia i decisions fixes
 
@@ -147,7 +163,7 @@ Internet
        │  ACTIU: 80/tcp, 443/tcp, 443/udp → 192.0.2.10 (WAN de l'AX10, reservada a l'HGU)
        └─ TP-Link Archer AX10 / AX1500 · 192.0.2.10 · WAN 192.0.2.10
             │  ACTIU: 80/tcp, 443/tcp, 443/udp → 192.0.2.10
-            └─ Raspberry Pi 5 · 192.0.2.10 (verificar reserva DHCP a l'AX10)
+            └─ Raspberry Pi 5 · 192.0.2.10 (reserva DHCP activa a l'AX10)
 ```
 
 - **No cal bridge ni DMZ:** es manté el doble forwarding HGU → AX10 → Pi.
@@ -198,18 +214,19 @@ Internet
 
 - És una variable de `/etc/homelab/backup.env` (plantilla:
   `scripts/backup.env.example`) que llegeix `scripts/backup.sh`.
-- **De moment queda buida (`CRITICAL_NAS_PATHS=""`) i `/srv/nas` no es copia**,
-  perquè encara no hi ha dades pujades al NAS. restic sí que copia
-  `/opt/homelab`, `/srv/homelab`, `/etc/homelab`, configuració de seguretat,
-  `/etc/fstab` i els dumps SQL de MySQL/PostgreSQL.
+- **Actualment `CRITICAL_NAS_PATHS="/srv/nas/IMG"`**: restic copia aquesta
+  carpeta del NAS, a més de `/opt/homelab`, `/srv/homelab`, `/etc/homelab`,
+  configuració de seguretat, `/etc/fstab` i els dumps SQL de
+  MySQL/PostgreSQL. `/srv/nas/general` i `/srv/nas/clients` encara no tenen
+  dades crítiques i no es copien.
 - Els fitxers que es pugin a FileBrowser viuran a `/srv/nas/general` i
-  `/srv/nas/clients`. Quan es creïn carpetes, afegir-hi **només** les crítiques
-  o projectes petits existents; la primera candidata és
-  `/srv/nas/general/documents`. No inventar rutes que no existeixin.
+  `/srv/nas/clients`. Quan es creïn carpetes amb dades crítiques, afegir-hi
+  **només** les crítiques o projectes petits existents (p. ex.
+  `/srv/nas/general/documents`). No inventar rutes que no existeixin.
 - La microSD de 128 GB no pot contenir tot el NVMe (~500 GB). Cal vigilar
   l'espai amb `df -h /mnt/backup-sd` i `restic stats`.
 - Format: rutes existents separades per espais, sense espais als noms. Exemple:
-  `CRITICAL_NAS_PATHS="/srv/nas/general/documents /srv/nas/clients/acme"`.
+  `CRITICAL_NAS_PATHS="/srv/nas/IMG /srv/nas/general/documents"`.
   Si una ruta no existeix, el backup avisa i la omet.
 - `restore.sh` inclou `/srv/nas` només si el snapshot conté alguna ruta crítica
   del NAS.
@@ -268,7 +285,7 @@ git status --short
 1. Llegir `AGENTS.md`, `PENDENTS.md` i `docs/pla-25-12.md`.
 2. Comprovar `git status --short` i `git log -3 --oneline`; preservar sempre
    els canvis locals que ja hi hagi.
-3. Continuar pels pendents de la secció 3: configuració d'Uptime Kuma, proves
-   manuals i test de restauració.
+3. Continuar pels únics pendents vigents de `PENDENTS.md`: Git/CI-CD/
+   publicació i proves funcionals/manuals (DRAWINGS).
 4. No executar mai `scripts/00-partition-nvme.sh`; no esborrar la microSD sense
    confirmar-ho. Actualitzar documentació només amb resultats observats.

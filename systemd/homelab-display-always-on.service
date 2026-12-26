@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep local console display always on (no blanking or DPMS)
+After=getty@tty1.service systemd-user-sessions.service
+Wants=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/homelab-display-always-on
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

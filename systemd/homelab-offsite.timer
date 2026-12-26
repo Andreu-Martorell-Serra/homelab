@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily morning offsite copy to Windows PC (11:30)
+
+[Timer]
+OnCalendar=*-*-* 11:30:00
+Persistent=true
+RandomizedDelaySec=10m
+AccuracySec=1m
+Unit=homelab-offsite.service
+
+[Install]
+WantedBy=timers.target

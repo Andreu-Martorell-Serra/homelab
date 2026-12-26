@@ -27,14 +27,16 @@ temperatura és compatible amb aquest comportament normal.
 
 El perfil local usa:
 
-- Nit: 21:00–09:00.
-- Dia: 09:00–21:00.
+- Nit: 21:00–10:00.
+- Dia: 10:00–21:00 (els LEDs s'encenen automàticament a les 10:00).
 - Mínim nocturn: mode fan 4 («Quiet») i LEDs desactivats.
-- Límite segur: 65 °C.
+- Límit segur: 65 °C.
 - Per sobre o igual a 65 °C: mode fan 1 («Performance») i govern tèrmic PWM
   del kernel segueix sent autoritari.
 - LEDs nocturns: apagats fins que baixa de 65 °C; per sota del límit es restaura
   el perfil nocturn.
+- OLED: `oled_enable=true` i `oled_sleep_timeout=0` (no s'apaga mai). El perfil
+  també força aquests valors si falten.
 
 Els components estan a:
 
@@ -44,6 +46,26 @@ Els components estan a:
 
 El timer comprova el perfil cada minut i no crida Pironman5 si la configuració
 ja coincideix.
+
+## Pantalla de l'host sempre encesa
+
+A més de l'OLED, la consola local de la Raspberry Pi no ha d'entrar mai en
+blanking, DPMS ni suspensió:
+
+- `scripts/display-always-on.sh` (instal·lat com a
+  `/usr/local/bin/homelab-display-always-on`) posa a zero el blanking dels
+  framebuffers i de `tty1` (`setterm --blank 0 --powerdown 0 --powersave off`).
+- `systemd/homelab-display-always-on.service` l'executa en arrencar.
+- `scripts/apply-display-always-on.sh` afegeix `consoleblank=0` a
+  `/boot/firmware/cmdline.txt` (amb còpia de seguretat), crea
+  `/etc/systemd/logind.conf.d/99-homelab-no-idle.conf` amb `IdleAction=ignore` i
+  mascara `sleep.target`, `suspend.target`, `hibernate.target`,
+  `hybrid-sleep.target` i `suspend-then-hibernate.target`.
+- Si existeix `/etc/X11`, també crea
+  `/etc/X11/xorg.conf.d/99-homelab-no-blank.conf` amb els temps de blanking i
+  DPMS de X11 a zero.
+
+Reaplicació idempotent: `sudo bash /opt/homelab/scripts/apply-display-always-on.sh`.
 
 ## OLED
 

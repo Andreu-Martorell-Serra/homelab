@@ -86,9 +86,9 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
   `192.0.2.10`) i `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`), i a l'AX10
   també hi ha actives `Caddy-80` (`80/TCP` → `192.0.2.10`) i `Caddy-443`
   (`443/TCP+UDP` → `192.0.2.10`) des del 24/12/2026. La reserva DHCP de
-  `192.0.2.10` a l'HGU ja està feta (23/12/2026). Queda pendent, quan la Pi
-  sigui física, només la reserva DHCP de `192.0.2.10` → MAC de la Pi a
-  l'AX10.
+  `192.0.2.10` a l'HGU ja està feta (23/12/2026). La reserva DHCP de
+  `192.0.2.10` per a la MAC Ethernet `XX:XX:XX:XX:XX:XX` de la Pi a l'AX10
+  també està activa.
 - **IPv4 dinàmica:** si la IPv4 pública canvia, el timer DDNS manté
   `example.com` apuntant-hi.
 - **CGNAT:** no aplica ara mateix; la WAN de l'HGU coincideix amb la IP
@@ -265,6 +265,11 @@ Tots quatre es serveixen exclusivament per `caddy-local`
   (`smtp.gmail.com`, port `587`, STARTTLS, usuari i destinatari iguals a
   `ACME_EMAIL`); la contrasenya d'aplicació "Homelab Uptime Kuma" regenerada
   el 23/12/2026 és al gestor de contrasenyes i es desa a SQLite, mai al repo.
+  Des del 26/12/2026 té 11 monitors a 60 s en verd (5 HTTP interns, DNS/TCP 53
+  a la LAN i les 4 rutes HTTPS públiques), la notificació `Gmail Homelab`
+  aplicada a tots ells amb prova manual verificada i la status page `homelab`
+  publicada amb el grup `Homelab`; widget de Homepage amb 11 actius, 0 caiguts
+  i 100 %.
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`):
   `HOMEPAGE_ALLOWED_HOSTS` obligatori
   (`home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);

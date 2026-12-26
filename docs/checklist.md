@@ -4,13 +4,15 @@
 
 - [ ] `docker compose ps` mostra tots els serveis actius `Up`/`healthy` (o
       `running` on no hi hagi healthcheck).
-- [ ] `sudo bash /opt/homelab/scripts/healthcheck.sh` acaba sense errors.
+- [x] `sudo bash /opt/homelab/scripts/healthcheck.sh` acaba sense errors —
+      verificat el 26/12/2026: 40 OK, 2 WARN (plantilles opcionals) i 0 FAIL.
 - [ ] `df -h / /var/lib/docker /srv/nas /mnt/backup-sd` amb espai suficient
       (> 20 % lliure a cada volum; especialment a `/` i a la SD).
 - [ ] `free -h` i `docker stats --no-stream` dins dels límits previstos.
 - [ ] `uptime` i `sudo journalctl -p err -b --no-pager` sense errors greus.
-- [ ] Després d'un reinici (`sudo reboot`), tots els serveis tornen a arrencar
-      i `healthcheck.sh` passa.
+- [x] Després d'un reinici (`sudo reboot`), tots els serveis tornen a arrencar
+      i `healthcheck.sh` passa — verificat el 26/12/2026: contenidors principals
+      `Up/healthy`, 40 OK, 2 WARN (plantilles opcionals) i 0 FAIL.
 
 ## Seguretat de l'host
 
@@ -20,9 +22,10 @@
 - [ ] `sudo iptables -S DOCKER-USER` mostra la cadena `HOMELAB-DOCKER-USER`
       (53 i 8080 només des de `LAN_CIDR` per `LAN_IFACE`) i
       `systemctl is-enabled homelab-firewall.service` està actiu.
-- [ ] Ports oberts a Internet des de fora (escàner extern o `nmap -Pn <IP>` des
-      d'una xarxa externa): només 80 i 443. 22, 53, 3306, 8080, 8083,
-      5432, 3000, 3001, 5173 han de sortir filtrats/tancats.
+- [x] Ports oberts a Internet des de fora (escàner extern o `nmap -Pn <IP>` des
+      d'una xarxa externa): només `80/tcp`, `443/tcp` i `443/udp`. 22, 53, 3306,
+      8080, 8083, 5432, 3000, 3001, 5173 surten filtrats/tancats — verificat des
+      de dades mòbils el 26/12/2026.
 - [ ] `sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin|pubkeyauthentication'`:
       `passwordauthentication no`, `permitrootlogin no`, `pubkeyauthentication yes`.
 - [ ] Prova d'accés amb contrasenya rebutjada; accés amb clau correcte.
@@ -57,25 +60,30 @@
 
 ## Optimitzacions i memòria de l'host
 
-- [ ] `swapon --show` mostra `/dev/zram0` (prioritat 100) i `/swapfile`
-      (prioritat 10, al NVMe, mai a la microSD).
-- [ ] `zramctl` mostra ~2 GB (25 % de 8 GB) amb algorisme `lz4`.
-- [ ] `sysctl vm.swappiness vm.vfs_cache_pressure` retorna `10` i `50`.
-- [ ] `journalctl --disk-usage` és ≤ 500 MB.
-- [ ] `systemctl is-enabled fstrim.timer` retorna `enabled`; `findmnt -no OPTIONS /`
-      inclou `noatime` (si no, afegir-lo a `/etc/fstab`).
-- [ ] Caddy és `homelab/caddy:local` amb el mòdul de rate limit:
-      `docker compose exec caddy caddy list-modules | grep rate_limit`.
+- [x] `swapon --show` mostra `/dev/zram0` (prioritat 100) i `/swapfile`
+      (prioritat 10, al NVMe, mai a la microSD) — verificat el 25/12/2026.
+- [x] `zramctl` mostra ~2 GB (25 % de 8 GB) amb algorisme `lz4` — verificat el
+      25/12/2026.
+- [x] `sysctl vm.swappiness vm.vfs_cache_pressure` retorna `10` i `50` —
+      verificat el 25/12/2026.
+- [x] `journalctl --disk-usage` és ≤ 500 MB — verificat el 25/12/2026
+      (16 MiB observats; límit configurat 500 MiB).
+- [x] `systemctl is-enabled fstrim.timer` retorna `enabled`; `findmnt -no OPTIONS /`
+      inclou `noatime` — verificat el 25/12/2026.
+- [x] Caddy és `homelab/caddy:local` amb el mòdul de rate limit:
+      `docker compose exec caddy caddy list-modules | grep rate_limit` —
+      verificat (prova de fum 429 inclosa).
 - [ ] CaptionIt: cache i compressió: un asset (`/captionit/assets/...`) retorna
       `Cache-Control: public, max-age=31536000, immutable` i `Content-Encoding: gzip`
       o `zstd`; l'HTML retorna `Cache-Control: no-cache`.
-- [ ] CaptionIt (públic, `https://<DOMAIN>/captionit/`): `/captionit/api/health`
+- [x] CaptionIt (públic, `https://<DOMAIN>/captionit/`): `/captionit/api/health`
       retorna `{"status":"ok"}`; `/captionit/api/events` **no** retorna
       `Content-Encoding` (SSE sense comprimir); un cos > 16 KB retorna `413`;
       superar 60 peticions/minut per IP a `POST /captionit/api/rooms*` retorna
-      `429`.
-- [ ] Després d'un build, `docker builder prune` i `docker image prune` (o
-      `docker system df` per revisar l'espai).
+      `429` — verificat el 26/12/2026.
+- [x] Després d'un build, `docker builder prune` i `docker image prune` (o
+      `docker system df` per revisar l'espai) — executat el 25/12/2026; donat per
+      tancat.
 
 ## TLS i renovació
 
@@ -98,21 +106,28 @@
 
 ## Backup i recuperació
 
-- [ ] `/mnt/backup-sd` està muntat (`findmnt /mnt/backup-sd`).
-- [ ] `sudo systemctl list-timers homelab-backup.timer` actiu i última execució
-      recent.
-- [ ] `sudo restic -r /mnt/backup-sd/restic/homelab --password-file /etc/homelab/restic-password snapshots`
-      mostra l'últim snapshot.
-- [ ] `sudo restic ... check` sense errors (mensual).
-- [ ] Els dumps SQL existeixen a `/var/backups/homelab/dumps/` i tenen permisos
+- [x] `/mnt/backup-sd` està muntat (`findmnt /mnt/backup-sd`) — verificat el
+      26/12/2026 (continua sent comprovació de salut).
+- [x] `sudo systemctl list-timers homelab-backup.timer` actiu i última execució
+      recent — verificat el 26/12/2026; donat per tancat.
+- [x] `sudo restic -r /mnt/backup-sd/restic/homelab --password-file /etc/homelab/restic-password snapshots`
+      mostra l'últim snapshot — 10 snapshots verificats el 26/12/2026.
+- [x] `sudo restic ... check` sense errors — sense errors el 26/12/2026; donat
+      per tancat.
+- [x] Els dumps SQL existeixen a `/var/backups/homelab/dumps/` i tenen permisos
       600, inclòs `postgres-homelab-captionit-db.sql` (`pg_dumpall --clean
-      --if-exists`).
-- [ ] El backup atura i rearrenca FileBrowser i Uptime Kuma (SQLite/bbolt
+      --if-exists`) — verificat el 26/12/2026.
+- [x] El backup atura i rearrenca FileBrowser i Uptime Kuma (SQLite/bbolt
       consistents) i exclou `${STATE_DIR}/drawings/mysql` i
-      `${STATE_DIR}/captionit/postgres` del restic.
-- [ ] Tens una còpia de `/etc/homelab/restic-password` i `.env` **fora** de la Pi.
-- [ ] Test de restauració trimestral documentat (vegeu `docs/backup-restore.md`).
-- [ ] Còpia addicional offsite del repo restic o de les dades crítiques (3-2-1).
+      `${STATE_DIR}/captionit/postgres` del restic — implementat i verificat;
+      revisar els logs periòdicament.
+- [x] Tens una còpia de `/etc/homelab/restic-password` i `.env` **fora** de la Pi —
+      verificat al PC; còpia al gestor de contrasenyes donada per tancada.
+- [x] Test de restauració trimestral documentat (vegeu `docs/backup-restore.md`) —
+      test MySQL/PostgreSQL superat el 26/12/2026; donat per tancat.
+- [x] Còpia addicional offsite del repo restic o de les dades crítiques (3-2-1) —
+      primera còpia verificada a `%OFFSITE_BACKUP_DIR%` el 26/12/2026; donat per
+      tancat.
 
 ## Emmagatzematge i FileBrowser
 
@@ -134,15 +149,15 @@
 - [ ] `https://example.com/captionit/` carrega el joc, els recursos
       estàtics surten sota `/captionit/assets/` i totes les crides van a
       `/captionit/api/*`; `/captionit` redirigeix 308 a `/captionit/`.
-- [ ] `https://example.com/`, `/files`, `/barcodes`, `/drawings` i
+- [x] `https://example.com/`, `/files`, `/barcodes`, `/drawings` i
       `/captionit` (redirigeixen a la forma amb `/`) i qualsevol altra ruta com
       `/adguard/`, `/uptime/`, `/home/`, `/api/`, `/postgrest/` o `/sse/`
-      retornen 404.
-- [ ] Els panells locals (`http://adguard.homelab:8080`,
+      retornen 404 — verificat des de dades mòbils el 26/12/2026.
+- [x] Els panells locals (`http://adguard.homelab:8080`,
       `http://uptime.homelab:8080`, `http://home.homelab:8080`) només responen
       des de `LAN_CIDR`; `http://captionit.homelab:8080` només redirigeix a
       `https://example.com/captionit/`; el port 8080 no és
-      accessible des d'Internet.
+      accessible des d'Internet — verificat des de dades mòbils el 26/12/2026.
 
 ## Serveis nous (AdGuard, Uptime Kuma, Homepage i CaptionIt)
 
@@ -154,21 +169,26 @@
       `dig @<IP pública> example.com` **no** respon.
 - [ ] AdGuard té upstreams/bootstrap alternatius i l'host pot resoldre DNS si
       AdGuard cau; retenció del query log limitada (24–72 h).
-- [ ] **Uptime Kuma**: `http://uptime.homelab:8080` (només LAN) demana
-      `basic_auth` de `caddy-local`, el login i les actualitzacions en temps real
-      funcionen, hi ha monitors dels serveis (intervals de 60 s i retenció
-      curta) i el canal de notificació per correu (SMTP) provat, i la status
-      page existeix (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). Des d'Internet no
-      és accessible.
-- [ ] **Homepage**: `http://home.homelab:8080` (només LAN) demana
-      `basic_auth`; es veuen tots els serveis (enllaços públics
+- [x] **Uptime Kuma (fet el 26/12/2026)**: `http://uptime.homelab:8080`
+      (només LAN) demana `basic_auth` de `caddy-local`, el login funciona i hi
+      ha **11 monitors actius a 60 s** en verd (5 HTTP interns, DNS/TCP 53 a la
+      LAN i les 4 rutes HTTPS públiques), associats a la notificació `Gmail
+      Homelab` (SMTP provat manualment) i a la status page `homelab` publicada
+      amb el grup `Homelab` (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). El widget
+      de Homepage mostra 11 actius, 0 caiguts i 100 %. Des d'Internet no és
+      accessible.
+- [x] **Homepage (fet el 26/12/2026)**: `http://home.homelab:8080` (només LAN)
+      demana `basic_auth`; es veuen tots els serveis (enllaços públics
       `https://example.com/{files,barcodes,drawings,captionit}/` i
-      enllaços locals `*.homelab:8080`) i els widgets d'AdGuard/FileBrowser/Uptime Kuma
-      carreguen (a v2.10.0 aquests widgets no auto-refresquen periòdicament:
-      actualitzen en carregar o recuperar el focus); l'estat dels contenidors surt
-      pel `docker-socket-proxy` (prova que `/images/json` retorna 403);
-      `HOMEPAGE_ALLOWED_HOSTS` inclou `home.homelab:8080`.
-- [ ] **CaptionIt**: `https://example.com/captionit/` és públic;
+      enllaços locals `*.homelab:8080`) i els widgets
+      d'AdGuard/FileBrowser/Uptime Kuma carreguen (a v2.10.0 aquests widgets no
+      auto-refresquen periòdicament: actualitzen en carregar o recuperar el
+      focus); l'estat dels contenidors surt pel `docker-socket-proxy` (prova que
+      `/images/json` retorna 403); `HOMEPAGE_ALLOWED_HOSTS` inclou
+      `home.homelab:8080`; el widget d'Uptime Kuma mostra 11 actius, 0 caiguts
+      i 100 %.
+- [x] **CaptionIt (fet el 26/12/2026, funciona perfectament)**:
+      `https://example.com/captionit/` és públic;
       `GET /captionit/api/state` sense cookie retorna `401`; `POST
       /captionit/api/rooms` retorna `201` i `Set-Cookie: captionit_session`
       amb `HttpOnly; Secure; SameSite=Lax; Path=/captionit`; el joc complet
@@ -178,14 +198,15 @@
       superar 60 peticions/minut per IP a `POST /rooms*` retorna 429; SSE
       `/captionit/api/events` aguanta > 2 minuts sense `Content-Encoding` i
       només envia esdeveniments de la sala pròpia; `http://captionit.homelab:8080`
-      només redirigeix 308 a HTTPS.
+      només redirigeix 308 a HTTPS; revisió visual/funcional CA/EN feta.
 - [ ] **CaptionIt DB**: `captionit-db` només és a `captionit_backend` (mai a
       `edge`); el rol `captionit_app` no és superusuari ni té BYPASSRLS i no
       existeixen `anon`/`authenticator`/`game_writer`; `pg_dumpall` del backup
       es pot restaurar en un volum nou; els scripts `initdb` no es re-executen
       amb el volum ple.
-- [ ] **RAM**: `docker stats --no-stream` amb tots els serveis actius dins dels
-      límits i amb marge suficient (vegeu el pressupost del `README.md`).
+- [x] **RAM**: `docker stats --no-stream` amb tots els serveis actius dins dels
+      límits i amb marge suficient (vegeu el pressupost del `README.md`) —
+      verificat en repòs el 25/12/2026; donat per tancat.
 
 ## Alta d'un nou domini de client
 
@@ -206,7 +227,7 @@
 | Freqüència | Tasca |
 | --- | --- |
 | Diària (automàtic) | Backup restic, DDNS, renovació TLS |
-| Setmanal | Revisar `healthcheck.sh`, logs (inclosos avisos de rotació per espai), espai a SD/NVMe, `restic forget --prune` |
+| Setmanal | Revisar `healthcheck.sh`, logs (inclosos avisos de rotació per espai), timers `homelab-backup`/`homelab-offsite`, espai a `/mnt/backup-sd` i `%OFFSITE_BACKUP_DIR%` |
 | Mensual | `apt upgrade`, `docker compose pull && up -d`, `restic check`, revisar usuaris |
 | Trimestral | Test de restauració, revisar retenció, còpia offsite, rotació de logs |
-| Anual | Revisar contrasenyes/secrets, actualitzar imatges base, revisar pla de recuperació |
+| Anual | Revisar contrasenyes/secrets (inclosa la confirmació de la clau restic al gestor), actualitzar imatges base, revisar pla de recuperació |

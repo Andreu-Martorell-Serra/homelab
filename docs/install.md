@@ -21,8 +21,8 @@ DOMAIN=example.com
 ## Fase 0 — Preparació prèvia (router, DNS, SSH)
 
 1. **Reserva DHCP** al TP-Link Archer AX10 (`192.0.2.10`): `192.0.2.10` →
-   MAC de la interfície Ethernet de la Pi 5 (pendent: cal la MAC real de la Pi
-   el 25/12/2026; o configura IP estàtica a l'host).
+   MAC de la interfície Ethernet de la Pi 5 (activa per a la MAC
+   `XX:XX:XX:XX:XX:XX`; o IP estàtica a l'host).
 2. **Port forwarding** (doble forwarding: Movistar HGU → TP-Link Archer AX10 →
    Pi):
    - El Movistar HGU (`192.0.2.10`, WAN `203.0.113.81`, PPPoE, sense CGNAT)
@@ -34,8 +34,8 @@ DOMAIN=example.com
      hi ha actives des del 24/12/2026 `Caddy-80` (`80/TCP` → `192.0.2.10`) i
      `Caddy-443` (`443/TCP+UDP` → `192.0.2.10`). No reenviïs SSH, DNS, 8080,
      bases de dades ni altres serveis.
-   - Pendent el 25/12: la reserva DHCP de `192.0.2.10` per a la MAC de la Pi
-     a l'AX10 (pas 1).
+   - La reserva DHCP de `192.0.2.10` per a la MAC de la Pi a l'AX10 està
+     activa (pas 1).
 3. **DNS**:
    - El domini públic és `example.com` (DuckDNS, gratuït). No hi ha
      subdominis: només s'exposen les rutes `/files/`, `/barcodes/`, `/drawings/`
@@ -455,7 +455,7 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
    - Guarda les credencials al gestor de contrasenyes i posa-les també a
      `.env` (`HOMEPAGE_VAR_ADGUARD_USER` / `HOMEPAGE_VAR_ADGUARD_PASSWORD`).
 
-4. **Uptime Kuma**:
+4. **Uptime Kuma** (fet i verificat el 26/12/2026):
 
    - Obre `http://uptime.homelab:8080` (basic_auth de `caddy-local`; usuari/hash
      a `.env`), crea l'admin i tria **SQLite** (volum `${STATE_DIR}/uptime-kuma`).
@@ -470,8 +470,13 @@ Apache/Tomcat queden al perfil `templates` i no s'aixequen soles.
      STARTTLS, usuari i destinatari iguals a `ACME_EMAIL`) i crea una status
      page (slug a `HOMEPAGE_VAR_UPTIME_KUMA_SLUG`). No guardis la contrasenya
      SMTP al repo.
-   - Prova el login i les actualitzacions en temps real (WebSocket) a través de
-     `caddy-local`.
+   - Resultat verificat: 11 monitors actius a 60 s tots en verd (codis acceptats
+     `200-299`), notificació `Gmail Homelab` activa i aplicada als 11 monitors
+     amb prova manual d'enviament verificada, i status page `homelab` publicada
+     amb el grup `Homelab`; widget de Homepage amb 11 actius, 0 caiguts i 100 %.
+   - Comprova el login i les actualitzacions en temps real (WebSocket) a través
+     de `caddy-local`; mantén `UPTIME_KUMA_WS_ORIGIN_CHECK` per defecte
+     (`cors-like`), sense bypass.
 
 5. **Homepage**:
 

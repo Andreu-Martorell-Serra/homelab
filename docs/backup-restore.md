@@ -18,14 +18,18 @@
   - Dumps de bases de dades a `/var/backups/homelab/dumps` (MySQL de DRAWINGS
     i PostgreSQL de CaptionIt, configurats a `MYSQL_CONTAINERS` i
     `POSTGRES_CONTAINERS` de `backup.env`): `mysqldump --single-transaction
-    --routines --triggers --events --all-databases` i `pg_dumpall --clean
-    --if-exists` segons contenidors actius.
-  - Rutes crítiques del NAS que triïs (`CRITICAL_NAS_PATHS`). **Per defecte és
-    buit i els fitxers de `/srv/nas` no es copien.** La microSD no pot contenir
-    tot el NVMe (~500 GB): tria carpetes crítiques existents (separades per
-    espais i sense espais als noms, p. ex. `/srv/nas/general/documents`) o
-    deixa-ho buit fins que decideixis quines carpetes crear a FileBrowser, o
-    activa una còpia externa addicional per als fitxers grans.
+    --routines --triggers --events --complete-insert --extended-insert
+    --databases "$MYSQL_DATABASE"` (només `drawingsdb`, no tot el sistema
+    `mysql`) i `pg_dumpall --clean --if-exists` segons contenidors actius.
+  - Rutes crítiques del NAS que triïs (`CRITICAL_NAS_PATHS`, separades per
+    espais). Actualment `"/srv/nas/IMG"` (el vídeo existent); la resta de
+    `/srv/nas` no es copia fins que s'hi afegeixin carpetes crítiques. La
+    microSD no pot contenir tot el NVMe (~500 GB): afegeix-hi només carpetes
+    crítiques existents (p. ex. `/srv/nas/general/documents`) sense espais als
+    noms.
+  - **Còpia offsite 3-2-1:** el repositori restic es sincronitza cada matí cap
+    al PC Windows (recurs SMB `HomelabBackups` → `%OFFSITE_BACKUP_DIR%`); vegeu
+    la secció «Còpia offsite al PC Windows».
 - **Què NO es copia**: `/var/lib/docker` sencer (imatges es reconstrueixen),
   `/proc`, `/sys`, `/dev`, `/tmp`, `/mnt/backup-sd`, cau de restic, i els
   volums grans no crítics del NAS.
@@ -116,12 +120,46 @@ d'escriptura.
 
 Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
 
+## Còpia offsite al PC Windows (3-2-1)
+
+- **Destí:** `%OFFSITE_BACKUP_DIR%` del PC Windows (`192.0.2.10`, xarxa
+  privada/LAN), compartit per SMB com a `HomelabBackups`. El repo restic es
+  copia a `%OFFSITE_BACKUP_DIR%\restic\homelab\`.
+- **Usuari i seguretat:** usuari local limitat `homelab-backup` amb accés
+  només al recurs compartit i ACL NTFS restringida (SYSTEM, Administradors i
+  `homelab-backup`). El tallafocs de Windows obre només TCP 445 i ICMPv4 echo
+  al perfil `Private` i `LocalSubnet`.
+- **Credencials a la Pi:** `/etc/homelab/smb-backup.credentials` (`root:root`
+  600) amb `username`, `password` i `domain`; no es versiona ni s'imprimeix.
+  El fitxer local del PC és `.local-secrets/smb-backup.credentials` (ignorat
+  per Git).
+- **Configuració** a `/etc/homelab/backup.env` (plantilla
+  `scripts/backup.env.example`): `OFFSITE_ENABLED=1`, `OFFSITE_HOST`,
+  `OFFSITE_SHARE`, `OFFSITE_MOUNT=/mnt/homelab-pc-backup`,
+  `OFFSITE_SMB_CREDENTIALS`, `OFFSITE_SUBDIR=restic/homelab`.
+- **Horari:** `homelab-offsite.timer` diari a les 11:30 (després del backup
+  local de les 03:30). `scripts/sync-offsite.sh` comprova ping i TCP 445; si
+  el PC està apagat o inaccessible surt amb èxit sense fer fallar el backup
+  local. Si respon, munta SMB 3 amb xifrat (`seal`), sincronitza amb `rsync`
+  (excloent `locks/`), verifica que els snapshots coincideixin i executa
+  `restic check --no-lock` sobre la còpia abans de desmuntar.
+- **Configurar el PC:** executar una vegada `scripts/setup-windows-backup-share.ps1`
+  en una PowerShell d'administrador; crea l'usuari, el recurs, les regles de
+  tallafocs i les credencials, i intenta instal·lar-les a la Pi per SSH. No
+  toca `D:\GIT` ni `WindowsImageBackupOLD`.
+- **Recuperar des de la còpia offsite:** muntar el recurs SMB a la Pi amb
+  `mount.cifs` i apuntar `RESTIC_REPOSITORY` a
+  `/mnt/homelab-pc-backup/restic/homelab`; cal la mateixa contrasenya de restic
+  (guardada fora de la Pi, al gestor de contrasenyes).
+- **Prova manual:** `sudo /opt/homelab/scripts/sync-offsite.sh` i revisar
+  `journalctl -t homelab-offsite -n 40 --no-pager`.
+
 ## Bones pràctiques i límits de la SD
 
-- La microSD és un únic destí local: si la Pi o la SD moren alhora, no tens
-  còpia offsite. Per complir 3-2-1, copia periòdicament el repo restic (o
-  almenys els snapshots més recents) a un USB xifrat o màquina externa, o
-  afegeix un segon repositori restic (p. ex. `restic copy`).
+- La microSD és un destí local: si la Pi o la SD moren alhora, cal la còpia
+  offsite. Per complir 3-2-1, el repo restic es copia cada matí al PC Windows
+  (`%OFFSITE_BACKUP_DIR%`) segons la secció anterior; el PC ha d'estar engegat a
+  les 11:30 o la còpia s'omet fins a l'endemà.
 - No facis servir la SD com a swap ni per a logs; només per al repo restic.
 - Vigila l'ocupació: `restic stats --mode raw-data`, `df -h /mnt/backup-sd`.
   La rotació per espai allibera snapshots antics segons els llindars, però si
@@ -203,7 +241,7 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
    docker compose up -d drawings-mysql captionit-db
    # espera que estiguin healthy
    docker compose ps drawings-mysql captionit-db
-   # MySQL DRAWINGS (--all-databases)
+   # MySQL DRAWINGS (--databases drawingsdb)
    cat /var/backups/homelab/dumps/<timestamp>/mysql-homelab-drawings-mysql.sql | \
      docker compose exec -T drawings-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
    # PostgreSQL CaptionIt: atura l'API/web mentre importes (el dump és
