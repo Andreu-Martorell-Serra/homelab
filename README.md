@@ -69,7 +69,9 @@ Per habilitar el flux:
 2. Mantén els environments `ghcr-production` i `homelab-production`
    restringits a la branca de desplegament.
 3. Registra el runner de la Pi amb les etiquetes `self-hosted`, `linux` i
-   `ARM64`, i prepara-hi `/opt/homelab/scripts/deploy-ghcr.sh`.
+   `ARM64`. Mantén a `/opt/homelab` el `compose.yaml`, els fitxers `compose/`
+   i el `.env`; el workflow executa el script de desplegament versionat al
+   commit del repositori.
 4. Comprova que la Pi pot llegir els paquets GHCR vinculats a aquest repositori.
 
 El workflow manual permet validar o publicar imatges i desplegar un tag

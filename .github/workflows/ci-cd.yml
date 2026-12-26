@@ -361,6 +361,11 @@ jobs:
     env:
       DEPLOY_TAG: ${{ github.event_name == 'repository_dispatch' && needs.publish.outputs.release_tag || inputs.deploy_tag }}
     steps:
+      - name: Checkout deployment script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Login to GHCR
         uses: docker/login-action@v3
         env:
@@ -381,8 +386,9 @@ jobs:
         shell: bash
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/homelab-ghcr-${{ github.run_id }}
+          HOMELAB_DIR: /opt/homelab
         run: |
-          bash /opt/homelab/scripts/deploy-ghcr.sh --tag "$DEPLOY_TAG"
+          bash scripts/deploy-ghcr.sh --tag "$DEPLOY_TAG"
       - name: Remove temporary registry credentials
         if: always()
         shell: bash
