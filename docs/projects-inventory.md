@@ -7,7 +7,7 @@ d'aquest repo.
 | Projecte | Stack | Estat local | Encaix al servidor |
 | --- | --- | --- | --- |
 | **Barcodes** | Java 25, servidor HTTP propi, web estàtica, Dockerfile multietapa, `/health` | Llest per contenidor | Servei `barcodes` a `compose/apps/barcodes.yml`, xarxa `edge`, memòria 512 MB. Imatge pròpia `images/barcodes/Dockerfile` que adapta els recursos estàtics i `/api/*` al prefix públic `/barcodes` (repositori font intacte). Públic a `https://<DOMAIN>/barcodes/`. |
-| **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Dockerfile i compose de desenvolupament; pendent afegir SSE per actualitzacions en temps real | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`. Cal treure `phpmyadmin` i ports publicats; `SESSION_COOKIE_SECURE=true`. Imatge pròpia `images/drawings/Dockerfile` que adapta les rutes JS al prefix públic `/drawings`; Caddy hi afegeix `X-Forwarded-Prefix: /drawings`. Abans d'implementar les actualitzacions en viu, afegir SSE al backend Spring Boot i al client, respectant els permisos dels dibuixos. Després, públic a `https://<DOMAIN>/drawings/`. |
+| **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Aplicació amb autenticació per sessió, permisos de lectura/escriptura, versions amb control optimista de concurrència, SSE amb heartbeat i sincronització familiar de versions, gestos multitouch i i18n CA/EN | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`; `SESSION_COOKIE_SECURE=true`. Imatge pròpia `images/drawings/Dockerfile` adapta les rutes JS i l'historial del navegador al prefix públic `/drawings`; Caddy hi afegeix `X-Forwarded-Prefix: /drawings`. Públic a `https://<DOMAIN>/drawings/`. |
 | **CaptionIt** | PostgreSQL 17 + backend Java 25/Spring Boot 4.2.1 + Vite | Backend propi (Opció B) amb cookie HttpOnly, API `/captionit/api`, SSE per sala, RLS i rol `captionit_app` | Adaptat a `compose/apps/captionit.yml`: `captionit-db` només a `captionit_backend`; `captionit-api` (build de `backend/`) i `captionit-web` (build Vite multi-pàgina) a `edge`; Caddy públic serveix `/captionit/` (web) i `/captionit/api/*` (API/SSE amb `flush_interval -1`). `caddy-local` només redirigeix `captionit.homelab:8080` a la URL pública HTTPS. Sense PostgREST, SSE Node, `anon`/`authenticator`, JWT, pgAdmin ni Swagger. Públic a `https://<DOMAIN>/captionit/`. |
 | **AdGuard Home** | DNS + bloqueig (servei nou) | Imatge `adguard/adguardhome:v1.0.2` | `compose/adguard.yml` (perfil `monitoring`): bridge `edge`+`dns_egress`, 53 tcp/udp només a `LAN_IP`, panell només LAN via `caddy-local` (`http://adguard.homelab:8080`). No es publica a Internet. |
 | **Uptime Kuma** | Monitoratge (servei nou) | Imatge `louislam/uptime-kuma:2.5.13` | `compose/monitoring.yml` (perfil `monitoring`): SQLite a `${STATE_DIR}/uptime-kuma`, `edge`+`monitoring`, `caddy-local` amb `basic_auth` (`http://uptime.homelab:8080`). Només LAN. |
@@ -48,19 +48,16 @@ de la configuració base.
   `index.html` (`/styles.css`, `/app.js`, `/`) i `app.js` (`/api/encode`,
   `/api/decode`) cap a `/barcodes/...` i falla el build si els patrons esperats
   no hi són.
-- **DRAWINGS**: el compose original publica MySQL 3306 i phpMyAdmin 8083; al
-  homelab s'eliminen tots dos ports. El contenidor app necessita
-  `SERVER_FORWARD_HEADERS_STRATEGY=framework` per respectar `X-Forwarded-*` de
-  Caddy i `SESSION_COOKIE_SECURE=true`. Les migracions Flyway s'apliquen a
-  l'arrencada. La imatge pròpia (`images/drawings/Dockerfile`) reescriu només
-  els tres literals JS de `/drawings` (`editor-state.js` i
-  `editor-persistence.js`) a `/drawings/drawings/...` i falla el build si els
-  patrons no hi són; la resta d'enllaços els genera Thymeleaf/Spring amb
-  `X-Forwarded-Prefix: /drawings`. El build Maven a la Pi pot trigar; es pot
-  preconstruir la imatge en una màquina més potent i carregar-la amb
-  `docker save/load` si cal. Per a actualitzacions en temps real entre usuaris,
-  falta implementar SSE al backend Spring Boot i al client, amb permisos per
-  dibuix i un proxy que no bufferitzi els esdeveniments.
+- **DRAWINGS**: el compose de producció manté MySQL només a la xarxa interna i
+  no publica phpMyAdmin. El contenidor app necessita
+  `SERVER_FORWARD_HEADERS_STRATEGY=framework` i `SESSION_COOKIE_SECURE=true`.
+  Flyway aplica les migracions a l'arrencada. La imatge pròpia
+  (`images/drawings/Dockerfile`) adapta les rutes JS i l'historial del navegador
+  a `/drawings/drawings/...`, i falla el build si els patrons esperats no hi
+  són; la resta d'enllaços els genera Thymeleaf/Spring amb
+  `X-Forwarded-Prefix: /drawings`. La sincronització entre versions utilitza
+  SSE autenticat, heartbeats i dades de la versió més recent. Els conflictes
+  simultanis es rebutgen sense descartar els canvis locals.
 - **Barcodes/DRAWINGS** requereixen JDK 25 al build; els
   Dockerfiles multietapa ho resolen dins del build. Assegura't que les imatges
   base tinguin manifest arm64 (`docker buildx imagetools inspect <imatge>`).
