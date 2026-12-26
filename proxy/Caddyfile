@@ -1,11 +1,11 @@
 # Caddyfile global - Raspberry Pi 5 homelab (només domini públic)
 # El domini públic surt de DOMAIN (.env via compose/proxy.yml).
-# Les úniques rutes públiques són /files/, /barcodes/, /drawings/ i
-# /captionit/ (proxy/sites/00-homelab.caddy).
-# Els panells locals (AdGuard Home, Uptime Kuma i Homepage) NO es
-# serveixen aquí: viuen a proxy/Caddyfile.local (contenidor caddy-local,
-# enllaçat només a LAN_IP:8080). CaptionIt només hi té una redirecció a la
-# ruta pública HTTPS.
+# Les rutes públiques del domini principal són /files/, /barcodes/, /drawings/,
+# /captionit/ i /music/ (proxy/sites/00-homelab.caddy).
+# AdGuard Home, Uptime Kuma i Homepage no es publiquen aquí; Jellyfin només
+# exposa la seva API/stream a /music/ i la UI web queda restringida a LAN.
+# Els panells i la UI local viuen a proxy/Caddyfile.local (caddy-local,
+# enllaçat només a LAN_IP:8080). CaptionIt només hi té una redirecció HTTPS.
 # Els dominis de clients viuen com a fitxers independents a sites/*.caddy.
 
 {

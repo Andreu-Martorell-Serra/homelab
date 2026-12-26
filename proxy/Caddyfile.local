@@ -6,6 +6,7 @@
 #   http://adguard.homelab:8080    -> AdGuard Home (login propi)
 #   http://uptime.homelab:8080     -> Uptime Kuma (basic_auth + login propi)
 #   http://home.homelab:8080       -> Homepage (basic_auth)
+#   http://jellyfin.homelab:8080   -> Jellyfin (accés complet només LAN)
 #   http://barcodes.homelab:8080   -> Barcodes (ruta pública adaptada)
 #   http://captionit.homelab:8080  -> redirecció 308 a la ruta pública HTTPS
 #
@@ -94,6 +95,15 @@ http://home.homelab:8080 {
 
 	encode zstd gzip
 	reverse_proxy homepage:3000
+}
+
+# --- Jellyfin (interfície completa només LAN; autenticació Jellyfin) ---
+http://jellyfin.homelab:8080 {
+	import local_headers
+	import log_local
+	reverse_proxy jellyfin:8096 {
+		flush_interval -1
+	}
 }
 
 # --- Barcodes (assets sota /barcodes; el proxy treu el prefix) ---

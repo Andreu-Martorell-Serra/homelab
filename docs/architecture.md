@@ -14,6 +14,7 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy públic (con
                                               ├─ /barcodes/ → barcodes:8080 (imatge prefixada)
                                               ├─ /drawings/ → drawings-app:8080 (X-Forwarded-Prefix)
                                               ├─ /captionit/ → web estàtica + captionit-api:8080 (/api/*)
+                                              ├─ /music/    → jellyfin:8096 (streaming; admin no-LAN bloquejat)
                                               ├─ /cliente…  → fitxers .caddy de clients
                                               └─ resta      → 404
 
@@ -21,6 +22,7 @@ Client LAN ──HTTP──► LAN_IP:8080 ──► caddy-local (només LAN, se
                                      ├─ adguard.homelab   → adguard:3000
                                      ├─ uptime.homelab    → uptime-kuma:3001 (basic_auth)
                                      ├─ home.homelab      → homepage:3000 (basic_auth)
+                                     ├─ jellyfin.homelab  → jellyfin:8096 (admin només LAN)
                                      ├─ captionit.homelab → redir 308 a https://DOMAIN/captionit/
                                      └─ qualsevol altre Host → 404
 
@@ -37,6 +39,7 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
    - `https://<DOMAIN>/barcodes/` → Barcodes
    - `https://<DOMAIN>/drawings/` → DRAWINGS
    - `https://<DOMAIN>/captionit/` → CaptionIt (web + API Java)
+   - `https://<DOMAIN>/music/` → Jellyfin (streaming i descàrregues per usuaris normals)
    - qualsevol altra ruta (incloent `/`, `/api/`, `/postgrest/`, `/sse/` i les
      formes sense barra final, que redirigeixen 308 a la forma amb `/`) retorna
      **404**.
@@ -50,8 +53,10 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
    ruta al Caddy públic. Els serveix `caddy-local` (`proxy/Caddyfile.local`)
    escoltant només `${LAN_IP}:8080` en HTTP pla, sense ACME ni sortida a
    Internet. Els noms locals (`adguard.homelab`, `uptime.homelab`,
-   `home.homelab`, `captionit.homelab`) s'han de resoldre a `LAN_IP` a la xarxa
-   local (reescriptura DNS a AdGuard Home; no editis `/etc/hosts`).
+   `home.homelab`, `jellyfin.homelab`, `captionit.homelab`) s'han de resoldre
+   a `LAN_IP` a la xarxa local (reescriptura DNS a AdGuard Home; no editis
+   `/etc/hosts`). La ruta pública `/music/` serveix Jellyfin als usuaris; la
+   seva interfície administrativa completa només s'utilitza a la LAN.
    `captionit.homelab:8080` només redirigeix 308 a la ruta pública HTTPS, perquè
    la cookie de sessió de CaptionIt és `Secure`. Per a accés remot cal un túnel
    SSH o una VPN, que no formen part d'aquesta configuració.
@@ -94,7 +99,7 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 
 | Xarxa | `internal` | Contingut | Per què |
 | --- | --- | --- | --- |
-| `edge` | sí | Caddy públic, `caddy-local` i serveis publicats/local | Ingress només des dels Caddy; sense sortida a Internet per als serveis |
+| `edge` | sí | Caddy públic, `caddy-local` i serveis publicats/local, inclòs Jellyfin | Ingress només des dels Caddy; sense sortida a Internet per als serveis |
 | `egress` | no | Només Caddy públic | ACME, OCSP, resolució DNS de Let's Encrypt |
 | `drawings_backend` | sí | `drawings-app` + `drawings-mysql` | BD inaccessible des de `edge` |
 | `captionit_backend` | sí | `captionit-db` + `captionit-api` | PostgreSQL de CaptionIt inaccessible des de `edge`; només l'API hi parla |
@@ -177,6 +182,7 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | DRAWINGS app | 768 MB | Spring Boot + Thymeleaf; JVM tunada i `SERVER_TOMCAT_THREADS_MAX=40` |
 | DRAWINGS MySQL | 1 GB | `performance_schema=OFF`, `innodb_buffer_pool_size=256M`, `max_connections=40` |
 | CaptionIt web / API | 128 MB / 512 MB | build Vite estàtic i backend Java 25/Spring Boot |
+| Jellyfin | 1 GB | perfil opcional `music`; direct play recomanat, cache/transcodificacions excloses del backup |
 | CaptionIt PostgreSQL | 768 MB | `shared_buffers` baix, `max_connections` limitat |
 | AdGuard Home | 256 MB | DNS + panell |
 | Uptime Kuma | 256 MB | SQLite local |
@@ -226,13 +232,14 @@ que l'aplicació envia al navegador:
   prefix públic. Per això després del login es pot veure
   `/drawings/drawings/editor` (doble segment acceptat per aquest disseny).
 
-## 5. Serveis nous: AdGuard, Uptime Kuma i Homepage (només LAN) i CaptionIt (públic)
+## 5. Serveis nous: AdGuard, Uptime Kuma i Homepage (només LAN), CaptionIt i Jellyfin
 
-Tots quatre es serveixen exclusivament per `caddy-local`
-(`proxy/Caddyfile.local`, contenidor `homelab-caddy-local`, imatge
-`homelab/caddy:local`, port `${LAN_IP}:8080` enllaçat només a LAN). No hi ha cap
-`proxy/sites/*.caddy` per a ells: el Caddy públic només té
-`proxy/sites/00-homelab.caddy` i retorna 404 per a qualsevol altra ruta.
+AdGuard Home, Uptime Kuma, Homepage i la interfície administrativa completa de
+Jellyfin es serveixen per `caddy-local` (`proxy/Caddyfile.local`, contenidor
+`homelab-caddy-local`, imatge `homelab/caddy:local`, port `${LAN_IP}:8080`
+enllaçat només a LAN). CaptionIt hi té només una redirecció a HTTPS. El Caddy
+públic té un únic fitxer de lloc (`proxy/sites/00-homelab.caddy`) i només
+publica les rutes documentades.
 
 - **AdGuard Home** (`homelab-adguard`, `compose/adguard.yml`, perfil
   `monitoring`): mode bridge a `edge` + `dns_egress`; publica només
@@ -247,30 +254,36 @@ Tots quatre es serveixen exclusivament per `caddy-local`
   `monitoring`, `NODE_OPTIONS=--max-old-space-size=160`. `caddy-local` el
   publica a `http://uptime.homelab:8080` amb `basic_auth`. `backup.sh` l'atura
   breument (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
-  consistent. Les alertes es configuren per Gmail SMTP des de la UI
-  (`smtp.gmail.com`, port `587`, STARTTLS, usuari i destinatari iguals a
-  `ACME_EMAIL`); la contrasenya d'aplicació "Homelab Uptime Kuma" regenerada
-  el 23/12/2026 és al gestor de contrasenyes i es desa a SQLite, mai al repo.
-  Des del 26/12/2026 té 11 monitors a 60 s en verd (5 HTTP interns, DNS/TCP 53
-  a la LAN i les 4 rutes HTTPS públiques), la notificació `Gmail Homelab`
-  aplicada a tots ells amb prova manual verificada i la status page `homelab`
-  publicada amb el grup `Homelab`; widget de Homepage amb 11 actius, 0 caiguts
-  i 100 %.
+  consistent. Configura els monitors, canals d'alerta i status pages a la UI
+  amb credencials desades només a la configuració local; no documentis comptes,
+  destinataris ni estat operatiu actual.
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`):
   `HOMEPAGE_ALLOWED_HOSTS` obligatori
   (`home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);
   YAML versionats a `homepage/config/` (es copien a
   `${STATE_DIR}/homepage/config` al bootstrap) i sense secrets: fan servir
   `{{HOMEPAGE_VAR_*}}` (`HOMEPAGE_VAR_DOMAIN` per als enllaços públics
-  `/files/`, `/barcodes/`, `/drawings/`, `/captionit/`, i els hostnames
+  `/files/`, `/barcodes/`, `/drawings/`, `/captionit/` i `/music/`, i els hostnames
   `*.homelab:8080` per
   als panells locals; credencials passades per `.env`). Veu l'estat dels
   contenidors amb `docker-socket-proxy`
   (`ghcr.io/tecnativa/docker-socket-proxy:3.4`, xarxa interna `socket_proxy`,
   socket muntat només a ell en `:ro`, només `CONTAINERS/NETWORKS/INFO/VERSION/PING`).
   `caddy-local` el publica a `http://home.homelab:8080` amb `basic_auth`.
-- **CaptionIt** (`compose/apps/captionit.yml`, perfil `apps`, públic a
-  `https://example.com/captionit/`, Opció B):
+- **Jellyfin** (`homelab-jellyfin`, `compose/apps/jellyfin.yml`, perfil `music`):
+  imatge oficial multi-arquitectura fixada a una versió; sense ports publicats,
+  només a `edge`. `/config` i `/cache` són estat separat; la biblioteca host
+  `JELLYFIN_MUSIC_DIR` es munta a `/media/music:ro`. Caddy públic publica
+  `/music/`, limita l'endpoint d'autenticació i bloqueja endpoints
+  d'administració des d'IPs no locals. `caddy-local` ofereix la interfície
+  completa a `jellyfin.homelab:8080`; l'admin no s'ha d'utilitzar des de
+  l'accés públic. Homepage apunta al nom local i Uptime Kuma comprova
+  `http://jellyfin:8096/health`. La biblioteca es configura com a Music; els
+  usuaris normals no tenen permisos d'administració ni d'escriptura/esborrat.
+  Finamp es configura amb el base URL públic `/music`; la cache del client és
+  local i Restic exclou `${STATE_DIR}/jellyfin/cache`.
+- **CaptionIt** (`compose/apps/captionit.yml`, perfil `apps`, sota
+  `https://<DOMAIN>/captionit/`, Opció B):
   - `captionit-db`: `postgres:17.6-bookworm`, només a `captionit_backend`,
     dades a `${STATE_DIR}/captionit/postgres` (exclòs de restic; el backup és
     `pg_dumpall`), `shared_buffers` baix, healthcheck `pg_isready` per TCP.

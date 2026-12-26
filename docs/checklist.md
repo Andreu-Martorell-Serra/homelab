@@ -58,3 +58,26 @@ d'usuari, dominis o informació del NAS.
 - [ ] El desplegament usa el tag immutable publicat, i els serveis passen els
       healthchecks després del canvi.
 - [ ] No hi ha credencials temporals ni tokens persistits al runner.
+
+## Bloc 4 — Música self-hosted (Jellyfin + Finamp)
+
+- [ ] Compose valida i Jellyfin arrenca al host ARM64 sense publicar ports.
+- [ ] La biblioteca MP3/FLAC es veu a Jellyfin i el bind mount del host és
+      només de lectura.
+- [ ] El Caddy públic serveix `/music/` amb HTTPS; el base URL de Jellyfin és
+      `/music` i el login/streaming/descàrrega funcionen des de fora de la LAN.
+- [ ] El panell complet només és accessible per `jellyfin.homelab:8080` des de
+      la LAN; la UI web i els endpoints d'administració públics retornen 403.
+- [ ] Caddy limita els intents de login i Fail2ban bloqueja intents repetits
+      sense afectar els usuaris legítims.
+- [ ] DNS local resol `jellyfin.homelab` cap a l'adreça LAN configurada.
+- [ ] Homepage mostra Jellyfin i Uptime Kuma monitoritza `/health`.
+- [ ] Un usuari normal no pot administrar, esborrar ni modificar la biblioteca.
+- [ ] Finamp a PC/mòbil reprodueix MP3 i FLAC; es comprova reproducció amb
+      pantalla apagada a Android i iOS.
+- [ ] Una descàrrega offline es reprodueix en mode avió i no modifica els fitxers
+      del servidor.
+- [ ] Restic inclou `/config`, exclou cache/transcodificacions i no duplica la
+      biblioteca del NAS sense haver-ho configurat expressament.
+- [ ] S'ha provat restaurar la configuració de Jellyfin i s'ha verificat que
+      els usuaris, permisos i biblioteca continuen correctes.

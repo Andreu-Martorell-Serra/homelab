@@ -1,13 +1,14 @@
-# Domini únic del homelab: només quatre rutes públiques.
+# Domini únic del homelab: només les rutes documentades són públiques.
 #
 #   https://{$DOMAIN}/files/     -> FileBrowser (baseURL /files)
 #   https://{$DOMAIN}/barcodes/  -> Barcodes (imatge amb rutes /barcodes)
 #   https://{$DOMAIN}/drawings/  -> DRAWINGS (imatge amb prefix /drawings)
 #   https://{$DOMAIN}/captionit/ -> CaptionIt (web + API Java/Spring Boot)
+#   https://{$DOMAIN}/music/     -> Jellyfin (música; sense panell d'admin remot)
 #
 # La resta de rutes del domini retornen 404. AdGuard Home, Uptime Kuma i
-# Homepage NO es publiquen aquí: viuen a proxy/Caddyfile.local
-# (caddy-local, només LAN_IP:8080). CaptionIt ja no depèn de PostgREST ni del
+# Homepage NO es publiquen aquí. La UI web de Jellyfin es bloqueja fora de LAN;
+# el streaming remot es fa amb clients autenticats. CaptionIt ja no depèn de PostgREST ni del
 # SSE Node: el seu backend propi autentica cada jugador amb cookie HttpOnly i
 # filtra els esdeveniments SSE per sala.
 # Els dominis de clients (si n'hi ha) es continuen afegint com a fitxers
@@ -20,12 +21,20 @@
 	header X-Robots-Tag "noindex, nofollow"
 
 	# Límit genèric per IP per a tot el domini públic. L'API de CaptionIt hi
-	# afegeix els seus propis límits més estrictes (600/min general i 60/min
-	# per crear sala o unir-s'hi).
+	# afegeix límits específics per als intents de login.
 	rate_limit {
 		zone public_domain {
 			key {remote_host}
 			events 600
+			window 1m
+		}
+		zone jellyfin_login {
+			match {
+				method POST
+				path /music/Users/AuthenticateByName
+			}
+			key {remote_host}
+			events 10
 			window 1m
 		}
 	}
@@ -105,6 +114,28 @@
 		header @not_hashed Cache-Control "no-cache"
 
 		reverse_proxy captionit-web:80
+	}
+
+	# --- Jellyfin ---
+	# L'administració completa es fa des de jellyfin.homelab:8080 (caddy-local).
+	# Les rutes administratives seleccionades es bloquegen fora de la LAN;
+	# l'UI i l'API continuen disponibles per als comptes normals.
+	@jellyfin_path path /music /music/*
+	@jellyfin_admin_external {
+		path /music/web /music/web/* /music/System/Configuration* /music/System/ConfigurationPages* /music/System/Restart /music/System/Shutdown /music/Plugins* /music/ScheduledTasks* /music/Users/New /music/Users/*/Policy /music/Library/Refresh* /music/Backup* /music/Startup/*
+		not remote_ip private_ranges
+	}
+	handle @jellyfin_path {
+		route {
+			respond @jellyfin_admin_external "Forbidden" 403
+			redir /music /music/ 308
+			handle_path /music/* {
+				reverse_proxy jellyfin:8096 {
+					header_up X-Real-IP {remote_host}
+					flush_interval -1
+				}
+			}
+		}
 	}
 
 	# Qualsevol altra ruta del domini: no s'exposa res més.

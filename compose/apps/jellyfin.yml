@@ -1,0 +1,33 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4.0
+    container_name: homelab-jellyfin
+    profiles: ["music"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    user: "${PUID:-1000}:${PGID:-1000}"
+    networks:
+      - edge
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - ${STATE_DIR}/jellyfin/config:/config
+      - ${STATE_DIR}/jellyfin/cache:/cache
+      - type: bind
+        source: ${JELLYFIN_MUSIC_DIR:?Set JELLYFIN_MUSIC_DIR in .env}
+        target: /media/music
+        read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 256

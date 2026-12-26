@@ -3,6 +3,8 @@
 /srv/homelab/drawings/mysql/**
 # Estat cru de PostgreSQL de CaptionIt: la còpia consistent és pg_dumpall
 /srv/homelab/captionit/postgres/**
+# Cau de Jellyfin: inclou transcodificacions i es pot reconstruir
+/srv/homelab/jellyfin/cache/**
 # La contrasenya del repo restic no s'hi ha de guardar a dins
 /etc/homelab/restic-password
 # Logs i cau

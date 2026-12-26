@@ -87,8 +87,11 @@ docker compose ps
 ```
 
 Per activar també AdGuard Home, Uptime Kuma i Homepage, defineix
-`COMPOSE_PROFILES=apps,monitoring` a `.env` i torna a executar `docker compose
-up -d`. Revisa els healthchecks i els logs abans de publicar cap ruta.
+`COMPOSE_PROFILES=apps,monitoring` a `.env`. Jellyfin és opcional: configura
+`JELLYFIN_MUSIC_DIR`, prepara `STATE_DIR/jellyfin/config` i
+`STATE_DIR/jellyfin/cache` amb propietari `PUID:PGID`, i inicia'l amb
+`docker compose --profile music up -d jellyfin`. Revisa els logs abans de
+publicar cap ruta.
 
 Caddy necessita que el domini configurat resolgui a l'adreça pública i que el
 port HTTP sigui accessible per a la validació ACME HTTP-01. Utilitza un nom

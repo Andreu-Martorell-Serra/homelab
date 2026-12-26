@@ -12,7 +12,8 @@
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
   - `/srv/homelab` (estat persistent: Caddy data/certs, caddy-local
     data/config, FileBrowser db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
-    Homepage YAML, estat de CaptionIt). Els directoris de dades crues de MySQL
+    Homepage YAML, estat de CaptionIt i configuració de Jellyfin). Els directoris
+    de dades crues de MySQL
     (`drawings/mysql`) i PostgreSQL (`captionit/postgres`) s'exclouen perquè la
     còpia consistent és el dump SQL.
   - Dumps de bases de dades a `/var/backups/homelab/dumps` (MySQL de DRAWINGS
@@ -28,7 +29,10 @@
     host de confiança mitjançant SMB; vegeu la secció corresponent.
 - **Què NO es copia**: `/var/lib/docker` sencer (imatges es reconstrueixen),
   `/proc`, `/sys`, `/dev`, `/tmp`, `/mnt/backup-sd`, cau de restic, i els
-  volums grans no crítics del NAS.
+  volums grans no crítics del NAS. També s'exclou
+  `${STATE_DIR}/jellyfin/cache` (inclou la cau i les transcodificacions
+  temporals); la biblioteca de música del NAS no s'inclou automàticament i
+  només es copia si es configura expressament a `CRITICAL_NAS_PATHS`.
 - **Retenció normal**: diària 7, setmanal 4, mensual 3; `--prune` setmanal.
 - **Rotació automàtica per espai** (configurable a `/etc/homelab/backup.env`):
   abans de cada backup es consulta l'espai de `/mnt/backup-sd`. Si l'ús arriba

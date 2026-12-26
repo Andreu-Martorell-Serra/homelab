@@ -1,29 +1,29 @@
-# Seguretat, privacitat i publicació
+# Seguretat i privacitat del repositori públic
 
 ## Abast
 
-Aquest repositori descriu infraestructura i serveis autogestionats. La seva
-preparació tècnica no canvia la visibilitat de GitHub: només l'amo del
-repositori pot decidir si i quan fer-lo públic.
+Aquest repositori és públic i descriu infraestructura i serveis
+autogestionats. Les plantilles versionades han de continuar sense credencials,
+valors de xarxa reals, dades personals ni informació operativa privada.
 
 Les adreces de la documentació són exemples reservats. Els valors de producció
 han de residir en fitxers locals ignorats per Git o en secrets d'Actions, mai
 en fitxers versionats, commits, captures o logs.
 
-## Estat de publicació
+## Revisió contínua
 
-Abans de canviar la visibilitat, comprova:
+Abans de cada publicació o canvi de configuració, comprova:
 
-- contingut actual, branques, tags, missatges i blobs de tot l'historial;
+- contingut actual, branques, tags, missatges i blobs de l'historial;
 - `.env`, `.local-secrets/`, fitxers de credencials, dades, logs i backups;
 - captures, exemples, dominis, adreces IP, MAC, noms d'usuari i correus;
 - secrets d'Actions, environments, permisos de `GITHUB_TOKEN` i accessos a
   paquets GHCR;
 - referències a altres repositoris, dependències i artefactes publicats.
 
-Si es reescriu l'historial per retirar dades, s'ha d'avisar qualsevol persona
-amb un clon antic perquè el substitueixi. La reescriptura no revoca una
-credencial que ja s'hagi exposat: cal rotar-la si n'hi ha cap de confirmada.
+No reescriguis l'historial com a part d'un canvi ordinari. Si una credencial
+real s'ha publicat en algun moment, tracta-la com compromesa i rota-la; eliminar
+només el fitxer actual no la revoca ni l'esborra dels commits antics.
 
 ## CI/CD i paquets
 
@@ -49,3 +49,7 @@ sessió.
 Els panells d'administració, bases de dades i DNS han de romandre a la xarxa
 local; publica únicament les rutes i els ports necessaris. No incloguis dades
 del NAS ni snapshots de restic en un repositori públic.
+
+Per a Jellyfin, la biblioteca del NAS és read-only al contenidor, el panell
+complet només es publica pel Caddy local i els usuaris remots no han de tenir
+permisos d'administració ni d'esborrat.

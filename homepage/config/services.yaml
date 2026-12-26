@@ -1,7 +1,7 @@
 # Serveis a Homepage. Les URLs públiques surten de {{HOMEPAGE_VAR_DOMAIN}}
-# (DOMAIN a .env) i dels quatre prefixos públics: /files/, /barcodes/,
-# /drawings/ i /captionit/. Els panells locals (AdGuard, Uptime Kuma i
-# Homepage i CaptionIt) només existeixen a caddy-local
+# (DOMAIN a .env) i dels prefixos públics: /files/, /barcodes/, /drawings/,
+# /captionit/ i /music/. Els panells locals (AdGuard, Uptime Kuma i Homepage)
+# i la UI web completa de Jellyfin només existeixen a caddy-local
 # (http://*.homelab:8080, només LAN);
 # captionit.homelab:8080 només redirigeix a la ruta pública HTTPS.
 # Els widgets interns parlen directament amb els contenidors per la xarxa
@@ -24,6 +24,11 @@
         description: Joc de festa multijugador en temps real
         server: homelab
         container: homelab-captionit-web
+    - Jellyfin:
+        href: "http://jellyfin.homelab:8080/"
+        description: Música self-hosted i administració només LAN
+        server: homelab
+        container: homelab-jellyfin
 
 - Fitxers i xarxa:
     - FileBrowser:

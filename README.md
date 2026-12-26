@@ -19,9 +19,17 @@ credencials.
 | Barcodes | Aplicació pròpia | Generació i lectura de codis |
 | DRAWINGS | Spring Boot + MySQL | Dibuix col·laboratiu amb persistència |
 | CaptionIt | Java/Spring Boot + PostgreSQL i frontend web | Joc web amb API i SSE autenticats |
+| Jellyfin + Finamp | Jellyfin + clients Finamp | Música self-hosted; servei opcional del perfil `music` |
 | AdGuard Home | AdGuard Home | DNS i filtratge per a la xarxa local |
 | Uptime Kuma | Uptime Kuma | Monitoratge dels serveis |
 | Homepage | Homepage | Panell d'estat i accessos |
+
+Jellyfin és opcional i no s'inicia per defecte. La biblioteca de música es
+munta en només lectura; el Caddy públic la publica sota `/music/` i el Caddy
+local ofereix la interfície web completa a `jellyfin.homelab:8080`; la UI web
+pública queda bloquejada i l'accés remot és per a clients com Finamp. Consulta
+[docs/music-self-hosted.md](docs/music-self-hosted.md) i marca el checklist
+només després de validar-ho a la Pi i als clients reals.
 
 Els serveis opcionals Apache/PHP i Tomcat són plantilles i no s'inicien per
 defecte. Les bases de dades no publiquen ports a l'host.
@@ -87,8 +95,8 @@ fer funcionar el desplegament autenticat.
 - Restringeix els panells d'administració i els ports DNS a la xarxa local.
 - Revisa els permisos dels paquets GHCR, secrets i environments abans de
   modificar la visibilitat del repositori.
-- El repositori no s'ha de fer públic fins que l'amo ho decideixi expressament
-  i hagi revisat el codi, totes les branques i tags, i els artefactes de GitHub.
+- Aquest repositori és públic: només versiona plantilles i exemples. Revisa
+  cada canvi i no hi afegeixis valors operatius, credencials ni dades personals.
 
 ## Documentació
 
@@ -96,6 +104,7 @@ fer funcionar el desplegament autenticat.
 - [Arquitectura](docs/architecture.md)
 - [Checklist operativa](docs/checklist.md)
 - [Backups i recuperació](docs/backup-restore.md)
+- [Música self-hosted: Jellyfin + Finamp](docs/music-self-hosted.md)
 - [Inventari de projectes](docs/projects-inventory.md)
 - [Seguretat, privacitat i publicació](docs/publicacio-i-acces.md)
 - [Guia de contribució](AGENTS.md)
