@@ -41,6 +41,7 @@ if [[ ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] ||
 fi
 
 HOMELAB_DIR="${HOMELAB_DIR:-/opt/homelab}"
+HOMELAB_COMPOSE_DIR="${HOMELAB_COMPOSE_DIR:-$HOMELAB_DIR}"
 ENV_FILE="${HOMELAB_DIR}/.env"
 GHCR_OWNER="andreu-martorell-serra"
 
@@ -51,9 +52,9 @@ export CAPTIONIT_WEB_IMAGE="ghcr.io/${GHCR_OWNER}/homelab-captionit-web:${TAG}"
 
 compose() {
     docker compose \
-        --project-directory "${HOMELAB_DIR}" \
+        --project-directory "${HOMELAB_COMPOSE_DIR}" \
         --env-file "${ENV_FILE}" \
-        -f "${HOMELAB_DIR}/compose.yaml" \
+        -f "${HOMELAB_COMPOSE_DIR}/compose.yaml" \
         "$@"
 }
 
@@ -68,6 +69,18 @@ if [[ ! -f "$ENV_FILE" ]]; then
     echo "No existeix ${ENV_FILE}" >&2
     exit 1
 fi
+
+resolved_images="$(compose config --images)"
+for expected_image in \
+    "$BARCODES_IMAGE" \
+    "$DRAWINGS_IMAGE" \
+    "$CAPTIONIT_API_IMAGE" \
+    "$CAPTIONIT_WEB_IMAGE"; do
+    if ! grep -Fqx -- "$expected_image" <<<"$resolved_images"; then
+        echo "La configuració Compose no resol la imatge esperada: ${expected_image}" >&2
+        exit 1
+    fi
+done
 
 compose pull barcodes drawings-app captionit-api captionit-web
 compose up -d --no-build barcodes drawings-app captionit-api captionit-web

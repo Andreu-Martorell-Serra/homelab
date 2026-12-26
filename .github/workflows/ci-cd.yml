@@ -387,6 +387,7 @@ jobs:
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/homelab-ghcr-${{ github.run_id }}
           HOMELAB_DIR: /opt/homelab
+          HOMELAB_COMPOSE_DIR: ${{ github.workspace }}
         run: |
           bash scripts/deploy-ghcr.sh --tag "$DEPLOY_TAG"
       - name: Remove temporary registry credentials
