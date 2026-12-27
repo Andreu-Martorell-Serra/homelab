@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Crea directoris d'estat, espai de dades de FileBrowser i configuració inicial,
-# Caddy públic i caddy-local, Homepage, AdGuard Home, Uptime Kuma i CaptionIt.
+# Caddy públic i caddy-local, Homepage, AdGuard Home, Uptime Kuma, CaptionIt i
+# Jellyfin.
 # Ús: sudo bash /opt/homelab/scripts/bootstrap-host.sh
 set -euo pipefail
 
@@ -59,6 +60,13 @@ install -d -m 700 -o "$PUID" -g "$PGID" \
     "$STATE_DIR/filebrowser/db" \
     "$STATE_DIR/filebrowser/config"
 install -d -m 755 "$STATE_DIR/drawings" "$STATE_DIR/drawings/mysql"
+# Jellyfin (perfil music): el contenidor corre com a PUID:PGID i ha de poder
+# escriure a config i cache. La biblioteca de música és un muntatge extern
+# en només lectura i no es crea aquí.
+install -d -m 750 -o "$PUID" -g "$PGID" \
+    "$STATE_DIR/jellyfin" \
+    "$STATE_DIR/jellyfin/config" \
+    "$STATE_DIR/jellyfin/cache"
 install -d -m 755 "$CADDY_LOG_DIR"
 install -d -m 750 /var/backups/homelab /var/backups/homelab/dumps
 install -d -m 755 /var/lib/homelab

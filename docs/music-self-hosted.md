@@ -14,9 +14,11 @@ ports a l'host: només és accessible a través dels proxies Caddy.
 1. Copia `.env.example` a `.env` i configura `STATE_DIR`, `PUID`, `PGID` i
    `JELLYFIN_MUSIC_DIR` amb els valors de l'host. La ruta d'exemple de música
    és un placeholder; no hi posis un domini, IP o nom de recurs privat al repo.
-2. Crea `${STATE_DIR}/jellyfin/config` i `${STATE_DIR}/jellyfin/cache` al host.
-   Dona a `config` i `cache` permisos d'escriptura per l'UID/GID de Jellyfin
-   (`PUID:PGID`); el directori de música només ha de ser llegible.
+2. `scripts/bootstrap-host.sh` crea `${STATE_DIR}/jellyfin/config` i
+   `${STATE_DIR}/jellyfin/cache` amb propietari `PUID:PGID` i permisos
+   d'escriptura per a l'UID/GID de Jellyfin. Si no has executat el bootstrap,
+   crea'ls manualment amb aquests permisos; el directori de música només ha de
+   ser llegible.
 3. Comprova que la biblioteca conté formats compatibles com MP3 i FLAC, i que
    l'usuari del contenidor (`PUID:PGID`) pot llegir els fitxers.
 4. Valida Compose i inicia únicament el perfil de música:
