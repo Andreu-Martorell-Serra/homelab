@@ -120,6 +120,8 @@
 	# L'administració completa es fa des de jellyfin.homelab:8080 (caddy-local).
 	# Les rutes administratives seleccionades es bloquegen fora de la LAN;
 	# l'UI i l'API continuen disponibles per als comptes normals.
+	# Jellyfin té Base URL /music: es conserva el prefix en fer el proxy (handle,
+	# no handle_path) perquè el backend rebi exactament les rutes /music/*.
 	@jellyfin_path path /music /music/*
 	@jellyfin_admin_external {
 		path /music/web /music/web/* /music/System/Configuration* /music/System/ConfigurationPages* /music/System/Restart /music/System/Shutdown /music/Plugins* /music/ScheduledTasks* /music/Users/New /music/Users/*/Policy /music/Library/Refresh* /music/Backup* /music/Startup/*
@@ -129,7 +131,7 @@
 		route {
 			respond @jellyfin_admin_external "Forbidden" 403
 			redir /music /music/ 308
-			handle_path /music/* {
+			handle /music/* {
 				reverse_proxy jellyfin:8096 {
 					header_up X-Real-IP {remote_host}
 					flush_interval -1

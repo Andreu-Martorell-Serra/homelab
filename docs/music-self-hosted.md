@@ -33,8 +33,9 @@ ports a l'host: només és accessible a través dels proxies Caddy.
    `http://jellyfin.homelab:8080`. A l'assistent, crea un únic compte
    administrador i una biblioteca de tipus **Music** que apunti a
    `/media/music`. A **Dashboard → Networking**, configura el base URL com
-   `/music` i reinicia Jellyfin. Després valida `/health` a la xarxa Docker i
-   la ruta pública `https://<DOMAIN>/music/`.
+   `/music` i reinicia Jellyfin. Després valida `/music/health` a la xarxa
+   Docker (o `/health`, que hi redirigeix) i la ruta pública
+   `https://<DOMAIN>/music/`.
 
 El bind mount de la biblioteca és `read_only: true`; el servei també té el root
 filesystem en només lectura, capacitats eliminades i `/config` i `/cache`
@@ -44,8 +45,9 @@ dades d'usuari.
 
 ## 2. Proxy, xarxa i comptes
 
-- El Caddy públic serveix Jellyfin només a `https://<DOMAIN>/music/`. El proxy
-  aplica un límit general per IP i un límit específic al login
+- El Caddy públic serveix Jellyfin només a `https://<DOMAIN>/music/` i conserva
+  el prefix `/music` cap al backend, d'acord amb el base URL de Jellyfin. El
+  proxy aplica un límit general per IP i un límit específic al login
   `POST /music/Users/AuthenticateByName`; Fail2ban observa els logins fallits
   registrats al Caddy públic.
 - Les rutes administratives seleccionades retornen 403 quan la petició no
