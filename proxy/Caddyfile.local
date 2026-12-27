@@ -98,11 +98,32 @@ http://home.homelab:8080 {
 }
 
 # --- Jellyfin (interfície completa només LAN; autenticació Jellyfin) ---
+# Jellyfin té Base URL /music. Les rutes antigues sense /music (per exemple
+# l'estat guardat al navegador d'abans del canvi de base URL, o /) es reescriuen
+# cap al prefix /music per no dependre d'esborrar dades del client.
 http://jellyfin.homelab:8080 {
 	import local_headers
 	import log_local
-	reverse_proxy jellyfin:8096 {
-		flush_interval -1
+
+	redir / /music/web/ 302
+	@legacy_web path /web /web/*
+	redir @legacy_web /music{uri} 302
+
+	@jellyfin_legacy {
+		not path /music /music/*
+	}
+
+	handle @jellyfin_legacy {
+		rewrite * /music{uri}
+		reverse_proxy jellyfin:8096 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy jellyfin:8096 {
+			flush_interval -1
+		}
 	}
 }
 
