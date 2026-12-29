@@ -93,6 +93,8 @@ fer funcionar el desplegament autenticat.
 - Canvia totes les contrasenyes d'exemple i crea secrets independents per a
   cada servei.
 - Restringeix els panells d'administració i els ports DNS a la xarxa local.
+- Per a accés remot, fes servir Tailscale o un túnel SSH; no publiquis SSH,
+  DNS ni panells a Internet.
 - Revisa els permisos dels paquets GHCR, secrets i environments abans de
   modificar la visibilitat del repositori.
 - Aquest repositori és públic: només versiona plantilles i exemples. Revisa
@@ -102,6 +104,8 @@ fer funcionar el desplegament autenticat.
 
 - [Instal·lació](docs/install.md)
 - [Arquitectura](docs/architecture.md)
+- [Accés remot, Tailscale i tmux](docs/acces-remot.md)
+- [Monitoratge i Uptime Kuma](docs/monitoratge.md)
 - [Checklist operativa](docs/checklist.md)
 - [Backups i recuperació](docs/backup-restore.md)
 - [Pironman 5 i pantalla local](docs/pironman5.md)

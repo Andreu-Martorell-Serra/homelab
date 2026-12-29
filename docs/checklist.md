@@ -19,6 +19,8 @@ d'usuari, dominis o informació del NAS.
 
 - [ ] UFW aplica una política d'entrada restrictiva; SSH només és accessible
       segons el model d'accés escollit.
+- [ ] Tailscale està autenticat i `ufw status verbose` només permet SSH per
+      `tailscale0` (a més de la LAN); SSH no està obert a Internet.
 - [ ] `DOCKER-USER` limita DNS i panells locals a `LAN_CIDR` per `LAN_IFACE`.
 - [ ] Només els ports web necessaris es poden assolir des d'Internet.
 - [ ] Cap base de dades, DNS, SSH o panell d'administració està exposat
@@ -37,6 +39,18 @@ d'usuari, dominis o informació del NAS.
       certificats TLS.
 - [ ] Els panells locals només són accessibles des de la xarxa local.
 - [ ] Els monitors i les notificacions d'Uptime Kuma reflecteixen l'estat real.
+- [ ] Uptime Kuma té actius i en verd els 16 monitors de
+      [monitoratge.md](monitoratge.md), inclosos Homepage, Uptime Kuma,
+      `caddy-local` i la ruta pública `/music/`.
+
+## Accés remot i mòbil
+
+- [ ] `ssh homelab` funciona des del portàtil dins la LAN i, amb Tailscale
+      actiu, també fora de la LAN.
+- [ ] `tmux new -A -s homelab` manté la sessió després de tallar i reconnectar
+      la connexió; `tmux ls` la mostra.
+- [ ] Els panells i el DNS no són accessibles des del tailnet sense una
+      configuració explícita addicional.
 
 ## Backups i recuperació
 

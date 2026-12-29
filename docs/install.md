@@ -77,6 +77,10 @@ Les regles protegeixen els ports locals publicats per Docker. Habilita
 `systemd/homelab-firewall.service` perquè es reapliquin després d'un reinici.
 Instal·la Fail2ban segons `security/fail2ban/` si el servei s'utilitza.
 
+Per a accés remot segur des del portàtil o el mòbil, instal·la Tailscale
+seguint [acces-remot.md](acces-remot.md). `scripts/apply-ufw.sh` només obre
+SSH per `tailscale0`; els panells i el DNS continuen restringits a la LAN.
+
 ## 5. Inicialitzar i iniciar els serveis
 
 ```bash
@@ -115,6 +119,9 @@ host i prova una restauració periòdicament. Consulta
 A la Raspberry Pi amb Pironman 5, la caixa i la pantalla local segueixen un
 perfil dia/nit i l'OLED té pàgines personalitzades. Aplica la configuració amb
 els scripts i les unitats descrits a [pironman5.md](pironman5.md).
+
+Els monitors esperats d'Uptime Kuma i el criteri per cobrir els contenidors
+són a [monitoratge.md](monitoratge.md).
 
 ## 7. Desplegament automàtic
 

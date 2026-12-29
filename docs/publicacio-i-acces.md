@@ -48,7 +48,9 @@ sessió.
 
 Els panells d'administració, bases de dades i DNS han de romandre a la xarxa
 local; publica únicament les rutes i els ports necessaris. No incloguis dades
-del NAS ni snapshots de restic en un repositori públic.
+del NAS ni snapshots de restic en un repositori públic. Tampoc no versionis
+claus d'autenticació de Tailscale, adreces del tailnet ni estat del dispositiu;
+fes servir placeholders a la documentació.
 
 Per a Jellyfin, la biblioteca del NAS és read-only al contenidor, el panell
 complet només es publica pel Caddy local i els usuaris remots no han de tenir

@@ -58,8 +58,10 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
    `/etc/hosts`). La ruta pública `/music/` serveix Jellyfin als usuaris; la
    seva interfície administrativa completa només s'utilitza a la LAN.
    `captionit.homelab:8080` només redirigeix 308 a la ruta pública HTTPS, perquè
-   la cookie de sessió de CaptionIt és `Secure`. Per a accés remot cal un túnel
-   SSH o una VPN, que no formen part d'aquesta configuració.
+   la cookie de sessió de CaptionIt és `Secure`. Per a accés remot, el host pot
+   fer servir Tailscale (vegeu [acces-remot.md](acces-remot.md)): UFW només
+   permet SSH per `tailscale0` i els panells, el DNS i la resta de serveis
+   continuen restringits a la LAN.
 4. **Dominis de clients**: opcionals i independents. El client crea un `A` (o
    `CNAME`) del seu domini cap a la teva IP pública (o cap al teu DDNS); tu
    crees un fitxer a `proxy/sites/` amb el domini i l'upstream del contenidor
@@ -256,7 +258,12 @@ publica les rutes documentades.
   breument (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
   consistent. Configura els monitors, canals d'alerta i status pages a la UI
   amb credencials desades només a la configuració local; no documentis comptes,
-  destinataris ni estat operatiu actual.
+  destinataris ni estat operatiu actual. La llista de monitors esperats és a
+  [monitoratge.md](monitoratge.md).
+- **Tailscale** (servei de l'host): `scripts/setup-tailscale.sh`
+  instal·la el paquet oficial, activa `tailscaled` i permet només SSH per
+  `tailscale0`. Els clients del tailnet no reben subnet routes ni accés als
+  panells/DNS; els detalls són a [acces-remot.md](acces-remot.md).
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`):
   `HOMEPAGE_ALLOWED_HOSTS` obligatori
   (`home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);

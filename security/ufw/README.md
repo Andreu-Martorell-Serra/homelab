@@ -8,6 +8,10 @@
 - Sortida per defecte: `allow`.
 - `22/tcp` només des de `LAN_CIDR` per la interfície `LAN_IFACE` (posa
   `SSH_ALLOW_WAN=1` al `.env` si necessites SSH extern, millor amb `ufw limit`).
+- `22/tcp` per la interfície `tailscale0` (SSH remot via Tailscale; només
+  peers autenticats al tailnet, no obre SSH a Internet). Els panells i el DNS
+  continuen restringits a LAN; si s'activa un subnet router o Tailscale Serve,
+  cal revisar també `DOCKER-USER` i la política de seguretat.
 - `80/tcp`, `443/tcp`, `443/udp` oberts (Caddy públic).
 - `53/tcp` i `53/udp` només des de `LAN_CIDR` per `LAN_IFACE` (AdGuard Home).
 - `8080/tcp` només des de `LAN_CIDR` per `LAN_IFACE` (panells de `caddy-local`).

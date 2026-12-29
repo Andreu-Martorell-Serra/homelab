@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Aplica les regles UFW base del homelab i les regles DOCKER-USER (AdGuard i panells LAN).
+# Aplica les regles UFW base del homelab, SSH via Tailscale i les regles DOCKER-USER (AdGuard i panells LAN).
 # Ús: sudo bash scripts/apply-ufw.sh
 # Llegeix LAN_CIDR, LAN_IFACE, LAN_IP i SSH_ALLOW_WAN de /opt/homelab/.env si existeix.
 set -euo pipefail
@@ -22,6 +22,7 @@ fi
 LAN_CIDR="${LAN_CIDR:-}"
 LAN_IFACE="${LAN_IFACE:-}"
 SSH_ALLOW_WAN="${SSH_ALLOW_WAN:-0}"
+TAILSCALE_IFACE="${TAILSCALE_IFACE:-tailscale0}"
 
 if [[ -z "$LAN_CIDR" || -z "$LAN_IFACE" ]]; then
     echo "ERROR: defineix LAN_CIDR i LAN_IFACE a .env abans d'aplicar UFW." >&2
@@ -44,6 +45,12 @@ ufw --force default deny routed
 ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 22 proto tcp comment 'SSH LAN'
 if [[ "$SSH_ALLOW_WAN" == "1" ]]; then
     ufw limit 22/tcp comment 'SSH limitat (WAN)'
+fi
+
+# SSH remot per Tailscale: només per la interfície tailscale0, que només
+# transporta peers autenticats al tailnet. No obre SSH a Internet.
+if command -v tailscale >/dev/null 2>&1 && [[ -n "$TAILSCALE_IFACE" ]]; then
+    ufw allow in on "$TAILSCALE_IFACE" to any port 22 proto tcp comment 'SSH Tailscale'
 fi
 
 # Web públic: només Caddy
