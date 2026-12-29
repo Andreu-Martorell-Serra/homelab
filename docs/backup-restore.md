@@ -117,6 +117,10 @@ d'escriptura.
    ha executat `prune` en aquesta mateixa execució. En dry-run només ho mostra.
 7. Un cop al mes executa `restic check` (llegeix i verifica la integritat).
 8. Escriu un resum a syslog/journal (`logger`).
+9. Publica l'estat de la còpia a `/var/lib/homelab/backup-status.json`:
+   `running` en començar, `success` en acabar i `failed` si l'script surt
+   abans d'acabar (l'`EXIT` també executa la neteja). Si el lock ja està
+   ocupat, surt sense modificar el marcador.
 
 Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
 
@@ -153,6 +157,26 @@ Logs: `journalctl -u homelab-backup`. Estat: `systemctl list-timers homelab-*`.
   (guardada fora de la Pi, al gestor de contrasenyes).
 - **Prova manual:** `sudo /opt/homelab/scripts/sync-offsite.sh` i revisar
   `journalctl -t homelab-offsite -n 40 --no-pager`.
+- **Estat:** `/var/lib/homelab/offsite-status.json` val `disabled` si la còpia
+  està desactivada, `unreachable` si el PC no respon (surt amb èxit),
+  `skipped` si el backup local té el lock, `running` durant la sincronització,
+  `success` en verificar-la i `failed` en qualsevol altre error.
+
+### Estat de les còpies
+
+Els scripts `backup.sh` i `sync-offsite.sh` escriuen els marcadors amb
+`scripts/homelab-backup-marker.sh` de forma atòmica (fitxer temporal i
+`mv`) a `/var/lib/homelab/`:
+
+- `backup-status.json`: `running`, `success` o `failed`.
+- `offsite-status.json`: `disabled`, `unreachable`, `skipped`, `running`,
+  `success` o `failed`.
+
+Cada fitxer conté `{"state":"...","updated":<epoch>}` i es conserva després
+d'un reinici perquè un error no desaparegui fins al pròxim èxit. El servei
+`homelab-oled-services` els llegeix per a la pàgina `mascot` de l'OLED; un
+estat `running` anterior a l'arrencada actual es tracta com a `failed`.
+Consulta [pironman5.md](pironman5.md) per al comportament de la pàgina.
 
 ## Bones pràctiques i límits de la SD
 

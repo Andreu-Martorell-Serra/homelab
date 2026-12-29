@@ -112,6 +112,10 @@ Configura restic i les rutes crítiques a `/etc/homelab/backup.env` a partir de
 host i prova una restauració periòdicament. Consulta
 [backup-restore.md](backup-restore.md).
 
+A la Raspberry Pi amb Pironman 5, la caixa i la pantalla local segueixen un
+perfil dia/nit i l'OLED té pàgines personalitzades. Aplica la configuració amb
+els scripts i les unitats descrits a [pironman5.md](pironman5.md).
+
 ## 7. Desplegament automàtic
 
 Per utilitzar GitHub Actions, configura el secret `HOMELAB_DISPATCH_TOKEN` als

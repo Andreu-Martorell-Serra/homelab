@@ -104,6 +104,7 @@ fer funcionar el desplegament autenticat.
 - [Arquitectura](docs/architecture.md)
 - [Checklist operativa](docs/checklist.md)
 - [Backups i recuperació](docs/backup-restore.md)
+- [Pironman 5 i pantalla local](docs/pironman5.md)
 - [Música self-hosted: Jellyfin + Finamp](docs/music-self-hosted.md)
 - [Inventari de projectes](docs/projects-inventory.md)
 - [Seguretat, privacitat i publicació](docs/publicacio-i-acces.md)

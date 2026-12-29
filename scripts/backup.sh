@@ -8,6 +8,25 @@ if [[ ${EUID} -ne 0 ]]; then
     exit 1
 fi
 
+MARKER_HELPER=/opt/homelab/scripts/homelab-backup-marker.sh
+if [[ -r "$MARKER_HELPER" ]]; then
+    # shellcheck source=/opt/homelab/scripts/homelab-backup-marker.sh
+    source "$MARKER_HELPER"
+else
+    write_homelab_marker() { :; }
+fi
+MARKER_FILE=/var/lib/homelab/backup-status.json
+BACKUP_FINAL=0
+on_backup_exit() {
+    if declare -F cleanup >/dev/null 2>&1; then
+        cleanup || true
+    fi
+    if [[ "$BACKUP_FINAL" != "1" ]]; then
+        write_homelab_marker "$MARKER_FILE" failed || true
+    fi
+}
+trap on_backup_exit EXIT
+
 ENV_FILE="${BACKUP_ENV_FILE:-/etc/homelab/backup.env}"
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "Falta $ENV_FILE" >&2
@@ -44,6 +63,7 @@ SPACE_PRUNE_STRICT_MONTHLY="${SPACE_PRUNE_STRICT_MONTHLY:-1}"
 SPACE_PRUNE_MIN_KEEP="${SPACE_PRUNE_MIN_KEEP:-1}"
 SPACE_PRUNE_DRY_RUN="${SPACE_PRUNE_DRY_RUN:-0}"
 STATE_HOME=/var/lib/homelab
+MARKER_FILE="$STATE_HOME/backup-status.json"
 PRUNE_DONE_THIS_RUN=0
 
 log() { logger -t homelab-backup "$*" 2>/dev/null || true; echo "$*"; }
@@ -66,9 +86,11 @@ install -d -m 700 "$STATE_HOME"
 
 # Evita execucions simultànies (a més del lock propi de restic sobre el repo)
 exec 9>/run/lock/homelab-backup.lock
-flock -n 9 || { log "Ja hi ha un backup en curs; surto."; exit 0; }
+flock -n 9 || { log "Ja hi ha un backup en curs; surto."; BACKUP_FINAL=1; exit 0; }
 
 restic cat config >/dev/null 2>&1 || { log "ERROR: repo restic no inicialitzat a $RESTIC_REPO (executa init-backup-target.sh)"; exit 1; }
+
+write_homelab_marker "$MARKER_FILE" running || true
 
 # --- Rotació per espai: funcions auxiliars ---
 space_stats() {
@@ -209,7 +231,7 @@ cleanup() {
         RESTART_UPTIME_KUMA=0
     fi
 }
-trap cleanup EXIT
+# El trap EXIT únic (on_backup_exit) ja crida cleanup() abans de marcar error.
 
 container_running() {
     docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null | grep -qx true
@@ -374,3 +396,5 @@ find "$DUMPS_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 
 
 log "Backup finalitzat correctament: $STAMP"
 restic snapshots --latest 1 || true
+BACKUP_FINAL=1
+write_homelab_marker "$MARKER_FILE" success || true

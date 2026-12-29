@@ -5,3 +5,6 @@ After=pironman5.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/homelab-pironman-profile
+
+[Install]
+WantedBy=multi-user.target

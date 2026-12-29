@@ -47,6 +47,29 @@ d'usuari, dominis o informació del NAS.
       del repositori.
 - [ ] S'ha provat una restauració de fitxers i de cada base de dades.
 - [ ] La contrasenya de restic existeix en una còpia segura fora del host.
+- [ ] Els marcadors `/var/lib/homelab/backup-status.json` i
+      `/var/lib/homelab/offsite-status.json` reflecteixen l'última còpia.
+
+## Pironman 5 i pantalla local
+
+- [ ] El perfil dia/nit (dia 10:00–21:00, nit 21:00–10:00) deixa la caixa i la
+      pantalla local enceses de dia i apagades de nit;
+      `homelab-pironman-profile.timer` és actiu.
+- [ ] De dia els LEDs WS2812 són blau viu fix, ACT encesa i PWR apagada; de nit
+      tots apagats.
+- [ ] De dia els ventiladors de caixa giren (GPIO6 alt); de nit s'aturen i
+      només arrenquen a ≥60 °C fins que baixa de 55 °C. El ventilador de CPU va
+      al mínim de dia i s'atura de nit sense emergència.
+- [ ] La pantalla local no fa blanking ni suspensió per inactivitat i
+      s'apaga/encén amb el perfil (`homelab-display-always-on`).
+- [ ] L'OLED mostra les pàgines `mix,disk,clock,services,mascot` i rota cada
+      10 s; `homelab-oled-services.service` és actiu i
+      `/run/homelab/docker-status.json` i `/run/homelab/mascot-status.json` són
+      frescos.
+- [ ] Després d'actualitzar el paquet `pironman5`, s'han tornat a executar els
+      scripts `apply-pironman-oled-*.sh`.
+- [ ] Si s'ha fet servir la comprovació post-arrencada,
+      `/var/log/homelab-postboot-check.log` acaba en `RESULTAT: OK`.
 
 ## CI/CD
 

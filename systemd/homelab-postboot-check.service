@@ -1,0 +1,13 @@
+[Unit]
+Description=Verify Homelab services and Pironman profile after boot
+After=multi-user.target homelab-pironman-profile.timer
+ConditionPathExists=/etc/homelab-postboot-check.pending
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 45
+ExecStart=/usr/local/bin/homelab-postboot-check
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

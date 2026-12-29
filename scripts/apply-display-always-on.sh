@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Aplica la configuració perquè la pantalla local de la Raspberry Pi no
-# s'apagui mai: consoleblank=0 persistent, tty1 sense blanking/powerdown,
-# logind sense acció d'inactivitat, finestres de suspensió bloquejades i
-# configuració de X11 (si existeix /etc/X11) sense estalvi de pantalla.
+# Aplica la configuració de la pantalla local de la Raspberry Pi: evita el
+# blanking automàtic (consoleblank=0 persistent, tty1 sense blanking/powerdown,
+# logind sense acció d'inactivitat, suspensió bloquejada i X11 sense estalvi)
+# i instal·la el control DPMS per encendre/apagar la pantalla segons el perfil
+# dia/nit de Pironman.
 # Ús: sudo bash scripts/apply-display-always-on.sh
 set -euo pipefail
 
@@ -14,12 +15,13 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOMELAB_DIR="${HOMELAB_DIR:-$(dirname "$SCRIPT_DIR")}"
 RUNTIME_SCRIPT_SRC="$HOMELAB_DIR/scripts/display-always-on.sh"
+DPMS_SCRIPT_SRC="$HOMELAB_DIR/scripts/display-power.py"
 UNIT_SRC="$HOMELAB_DIR/systemd/homelab-display-always-on.service"
 LOGIND_DROPIN="/etc/systemd/logind.conf.d/99-homelab-no-idle.conf"
 CMDLINE="/boot/firmware/cmdline.txt"
 [[ -f "$CMDLINE" ]] || CMDLINE="/boot/cmdline.txt"
 
-for src in "$RUNTIME_SCRIPT_SRC" "$UNIT_SRC"; do
+for src in "$RUNTIME_SCRIPT_SRC" "$DPMS_SCRIPT_SRC" "$UNIT_SRC"; do
     if [[ ! -f "$src" ]]; then
         echo "ERROR: falta $src" >&2
         exit 1
@@ -31,8 +33,9 @@ if [[ ! -f "$CMDLINE" ]]; then
     exit 1
 fi
 
-# 1) Script d'execució i servei de consola sempre encesa
+# 1) Scripts d'execució (control de consola i DPMS) i servei de pantalla
 install -m 755 "$RUNTIME_SCRIPT_SRC" /usr/local/bin/homelab-display-always-on
+install -m 755 "$DPMS_SCRIPT_SRC" /usr/local/bin/homelab-display-power
 install -m 644 "$UNIT_SRC" /etc/systemd/system/homelab-display-always-on.service
 
 # 2) Impedeix que el kernel faci blanking de la consola en arrencar
@@ -97,7 +100,7 @@ systemctl daemon-reload
 systemctl enable --now homelab-display-always-on.service
 systemctl reload systemd-logind 2>/dev/null || true
 
-echo "Pantalla sempre encesa aplicada:"
+echo "Pantalla local gestionada pel perfil dia/nit aplicada:"
 systemctl is-enabled homelab-display-always-on.service
 systemctl is-active homelab-display-always-on.service
 for t in sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target; do

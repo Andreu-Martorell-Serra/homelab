@@ -9,6 +9,25 @@ if [[ ${EUID} -ne 0 ]]; then
     exit 1
 fi
 
+MARKER_HELPER=/opt/homelab/scripts/homelab-backup-marker.sh
+if [[ -r "$MARKER_HELPER" ]]; then
+    # shellcheck source=/opt/homelab/scripts/homelab-backup-marker.sh
+    source "$MARKER_HELPER"
+else
+    write_homelab_marker() { :; }
+fi
+MARKER_FILE=/var/lib/homelab/offsite-status.json
+OFFSITE_FINAL=0
+on_offsite_exit() {
+    if declare -F cleanup >/dev/null 2>&1; then
+        cleanup || true
+    fi
+    if [[ "$OFFSITE_FINAL" != "1" ]]; then
+        write_homelab_marker "$MARKER_FILE" failed || true
+    fi
+}
+trap on_offsite_exit EXIT
+
 ENV_FILE="${BACKUP_ENV_FILE:-/etc/homelab/backup.env}"
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "Falta $ENV_FILE" >&2
@@ -30,11 +49,14 @@ OFFSITE_MOUNT="${OFFSITE_MOUNT:-/mnt/homelab-pc-backup}"
 OFFSITE_SMB_CREDENTIALS="${OFFSITE_SMB_CREDENTIALS:-/etc/homelab/smb-backup.credentials}"
 OFFSITE_SUBDIR="${OFFSITE_SUBDIR:-restic/homelab}"
 STATE_HOME=/var/lib/homelab
+MARKER_FILE="$STATE_HOME/offsite-status.json"
 
 log() { logger -t homelab-offsite "$*" 2>/dev/null || true; echo "$*"; }
 
 if [[ "$OFFSITE_ENABLED" != "1" ]]; then
     log "Còpia offsite desactivada (OFFSITE_ENABLED=$OFFSITE_ENABLED)"
+    OFFSITE_FINAL=1
+    write_homelab_marker "$MARKER_FILE" disabled || true
     exit 0
 fi
 if [[ -z "$OFFSITE_HOST" ]]; then
@@ -57,6 +79,8 @@ if timeout 3 bash -c "exec 3<>/dev/tcp/${OFFSITE_HOST}/445" >/dev/null 2>&1; the
 fi
 if [[ "$PC_PING" -eq 0 && "$PC_445" -eq 0 ]]; then
     log "PC $OFFSITE_HOST inaccessible (sense ping ni 445/tcp); s'omet la còpia offsite"
+    OFFSITE_FINAL=1
+    write_homelab_marker "$MARKER_FILE" unreachable || true
     exit 0
 fi
 if [[ "$PC_445" -eq 0 ]]; then
@@ -77,7 +101,7 @@ command -v mount >/dev/null || { log "ERROR: mount no disponible"; exit 1; }
 
 # Mateix lock que backup.sh: evita copiar el repo mentre el backup local hi escriu.
 exec 9>/run/lock/homelab-backup.lock
-flock -n 9 || { log "Ja hi ha un backup local en curs; s'omet la còpia offsite"; exit 0; }
+flock -n 9 || { log "Ja hi ha un backup local en curs; s'omet la còpia offsite"; OFFSITE_FINAL=1; write_homelab_marker "$MARKER_FILE" skipped || true; exit 0; }
 
 export RESTIC_REPOSITORY="$RESTIC_REPO"
 export RESTIC_PASSWORD_FILE
@@ -92,7 +116,7 @@ cleanup() {
         umount "$OFFSITE_MOUNT" || log "AVÍS: no s'ha pogut desmuntar $OFFSITE_MOUNT"
     fi
 }
-trap cleanup EXIT
+# El trap EXIT únic (on_offsite_exit) ja crida cleanup() abans de marcar error.
 
 if mountpoint -q "$OFFSITE_MOUNT"; then
     log "AVÍS: $OFFSITE_MOUNT ja estava muntat; es reutilitza"
@@ -109,6 +133,7 @@ fi
 DEST="${OFFSITE_MOUNT}/${OFFSITE_SUBDIR}"
 mkdir -p "$DEST"
 
+write_homelab_marker "$MARKER_FILE" running || true
 log "Sincronitzant repo restic ($RESTIC_REPO) cap a $DEST"
 # Exclou locks perquè la còpia no quedi bloquejada per un lock antic.
 # No intentem canviar propietari/permisos al CIFS (els fixa el muntatge).
@@ -135,3 +160,5 @@ if ! "${RESTIC_DEST[@]}" check --no-lock >/dev/null 2>&1; then
 fi
 log "Còpia offsite verificada: $SNAPSHOT_COUNT snapshots a //$OFFSITE_HOST/$OFFSITE_SHARE/$OFFSITE_SUBDIR (restic check OK)"
 printf '%s %s\n' "$(date -Is)" "$SNAPSHOT_COUNT" > "$STATE_HOME/offsite-last-sync"
+OFFSITE_FINAL=1
+write_homelab_marker "$MARKER_FILE" success || true

@@ -22,6 +22,10 @@ backups/*.tar*
 iso/
 *.iso
 
+# Python
+__pycache__/
+*.pyc
+
 # Sistema
 .DS_Store
 Thumbs.db

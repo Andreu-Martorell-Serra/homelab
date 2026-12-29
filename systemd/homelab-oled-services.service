@@ -1,0 +1,13 @@
+[Unit]
+Description=Export homelab Docker, activity and backup status for the Pironman OLED
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/homelab-oled-services
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
