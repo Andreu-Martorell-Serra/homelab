@@ -103,6 +103,30 @@ PY
         log "ERROR: no es pot llegir /run/homelab/docker-status.json"
         ((failures++))
     fi
+    if [[ -r /run/homelab/monitor-status.json ]]; then
+        log "monitor-status: $(cat /run/homelab/monitor-status.json 2>/dev/null || true)"
+        if ! python3 - <<'PY'
+import json, sys, time
+try:
+    with open('/run/homelab/monitor-status.json') as f:
+        status = json.load(f)
+    age = time.time() - float(status['updated'])
+    total = int(status['total'])
+    up = int(status['up'])
+    assert total > 0, 'cap monitor publicat'
+    assert 0 <= up <= total, f'up={up} total={total}'
+    assert 0 <= age <= 60, f'estat de fa {age:.0f} s'
+except Exception as error:
+    print(f'ERROR: monitor-status.json no és vàlid o està caducat: {error}')
+    sys.exit(1)
+PY
+        then
+            ((failures++))
+        fi
+    else
+        log "ERROR: no es pot llegir /run/homelab/monitor-status.json"
+        ((failures++))
+    fi
     if [[ -r /run/homelab/mascot-status.json ]]; then
         log "mascot-status: $(cat /run/homelab/mascot-status.json 2>/dev/null || true)"
         if ! python3 - <<'PY'

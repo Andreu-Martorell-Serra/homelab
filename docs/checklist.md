@@ -78,8 +78,10 @@ d'usuari, dominis o informació del NAS.
       s'apaga/encén amb el perfil (`homelab-display-always-on`).
 - [ ] L'OLED mostra les pàgines `mix,disk,clock,services,mascot` i rota cada
       10 s; `homelab-oled-services.service` és actiu i
-      `/run/homelab/docker-status.json` i `/run/homelab/mascot-status.json` són
-      frescos.
+      `/run/homelab/docker-status.json`, `/run/homelab/monitor-status.json` i
+      `/run/homelab/mascot-status.json` són frescos.
+- [ ] La pàgina `services` mostra el total de monitors d'Uptime Kuma
+      (`16/16` amb tots els monitors en verd), no el total de contenidors.
 - [ ] Després d'actualitzar el paquet `pironman5`, s'han tornat a executar els
       scripts `apply-pironman-oled-*.sh`.
 - [ ] Si s'ha fet servir la comprovació post-arrencada,

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
 # Instal·la les pàgines personalitzades 'clock' (rellotge), 'services'
-# (contenidors del homelab) i 'mascot' (el moix animat) a l'OLED de la
-# Pironman 5, i el petit servei que exporta l'estat de Docker, l'activitat i
-# les còpies per a les pàgines. També afegeix 'mascot' al final de la rotació.
+# (monitors d'Uptime Kuma) i 'mascot' (el moix animat) a l'OLED de la
+# Pironman 5, i el petit servei que exporta l'estat de Docker, els monitors,
+# l'activitat i les còpies per a les pàgines. També afegeix 'mascot' al final
+# de la rotació.
 # És idempotent: si una actualització del paquet pironman5 sobreescriu els
 # fitxers pedaçats, cal tornar a executar aquest script.
 set -euo pipefail

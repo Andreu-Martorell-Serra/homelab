@@ -8,45 +8,47 @@ from pm_auto.libs.utils import get_font
 font_title = get_font('UbuntuSans-Regular.ttf')
 font_big = get_font('UbuntuSans-Regular.ttf')
 
-STATUS_PATH = Path('/run/homelab/docker-status.json')
+STATUS_PATH = Path('/run/homelab/monitor-status.json')
 STALE_AFTER = 20  # segons
 
 
 class PageServices(OLEDPage):
-    """Resum dels contenidors del homelab en marxa (p. ex. 14/14)."""
+    """Resum dels monitors d'Uptime Kuma en marxa (p. ex. 16/16)."""
 
     def main(self, oled, data, config):
-        running = total = None
-        down = unhealthy = 0
+        up = total = None
+        down = pending = maintenance = 0
         try:
             status = json.loads(STATUS_PATH.read_text())
             if time.time() - float(status.get('updated', 0)) <= STALE_AFTER:
-                running = int(status.get('running', 0))
+                up = int(status.get('up', 0))
                 total = int(status.get('total', 0))
                 down = len(status.get('down', []))
-                unhealthy = len(status.get('unhealthy', []))
+                pending = len(status.get('pending', []))
+                maintenance = len(status.get('maintenance', []))
         except (OSError, ValueError, TypeError):
             pass
 
         oled.clear()
         oled.draw_text('SERVEIS', 0, 0, size=12, font_path=font_title)
 
-        if running is None or total is None:
+        if up is None or total is None or total <= 0:
             oled.draw_text('--/--', 64, 12, align='center', size=32,
                            font_path=font_big)
             oled.draw_text('sense dades', 64, 50, align='center', size=12,
                            font_path=font_title)
         else:
-            oled.draw_text(f'{running}/{total}', 64, 11, align='center',
+            oled.draw_text(f'{up}/{total}', 64, 11, align='center',
                            size=32, font_path=font_big)
             if down > 0:
-                label = f'{down} aturat' if down == 1 else f'{down} aturats'
-            elif unhealthy > 0:
-                label = f'{unhealthy} no saludable'
-                if unhealthy > 1:
-                    label = f'{unhealthy} no saludables'
+                label = f'{down} caigut' if down == 1 else f'{down} caiguts'
+            elif pending > 0:
+                label = f'{pending} pendent' if pending == 1 else f'{pending} pendents'
+            elif maintenance > 0:
+                label = '1 en manteniment' if maintenance == 1 \
+                    else f'{maintenance} en manteniment'
             else:
-                label = 'contenidors actius'
+                label = 'monitors OK'
             oled.draw_text(label, 64, 50, align='center', size=12,
                            font_path=font_title)
 

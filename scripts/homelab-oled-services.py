@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Exporta l'estat del homelab per a les pàgines OLED 'services' i 'mascot'.
 
-S'executa com a root (systemd) perquè el socket de Docker i els fitxers de
-estat de les còpies no són accessibles a l'usuari pironman5. Els fitxers de
-sortida són llegibles per qualsevol usuari.
+S'executa com a root (systemd) perquè el socket de Docker, la base SQLite
+d'Uptime Kuma i els fitxers d'estat de les còpies no són accessibles a
+l'usuari pironman5. Els fitxers de sortida són llegibles per qualsevol usuari.
 """
 
 import http.client
@@ -11,6 +11,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import time
 from pathlib import Path
@@ -19,9 +20,13 @@ DOCKER_SOCKET = '/var/run/docker.sock'
 HOMELAB_DIR = '/opt/homelab'
 RUN_DIR = Path('/run/homelab')
 OUTPUT_PATH = RUN_DIR / 'docker-status.json'
+MONITOR_OUTPUT_PATH = RUN_DIR / 'monitor-status.json'
 MASCOT_OUTPUT_PATH = RUN_DIR / 'mascot-status.json'
 BACKUP_MARKER = Path('/var/lib/homelab/backup-status.json')
 OFFSITE_MARKER = Path('/var/lib/homelab/offsite-status.json')
+UPTIME_DB = Path(os.environ.get(
+    'UPTIME_KUMA_DB', '/srv/homelab/uptime-kuma/kuma.db'))
+UPTIME_STATUS_SLUG = os.environ.get('UPTIME_KUMA_STATUS_SLUG', 'homelab')
 INTERVAL = 2.0
 COMPOSE_REFRESH = 300.0
 
@@ -119,6 +124,67 @@ def build_status(expected, containers):
         'total': len(expected),
         'down': down,
         'unhealthy': unhealthy,
+        'updated': int(time.time()),
+    }
+
+
+def uptime_monitor_status():
+    """Llegeix els monitors publicats a la status page d'Uptime Kuma.
+
+    Substitueix la consulta a l'API web per una lectura SQLite en mode només
+    lectura: el port 3001 no està publicat al host i el dimoni ja s'executa
+    com a root. Els estats d'Uptime Kuma són 0=caigut, 1=amunt, 2=pendent i
+    3=en manteniment.
+    """
+    uri = f'file:{UPTIME_DB}?mode=ro'
+    connection = sqlite3.connect(uri, uri=True, timeout=2.0)
+    try:
+        rows = connection.execute(
+            '''
+            SELECT m.name,
+                   (SELECT h.status FROM heartbeat h
+                    WHERE h.monitor_id = m.id
+                    ORDER BY h.time DESC, h.id DESC LIMIT 1)
+            FROM monitor m
+            JOIN monitor_group mg ON mg.monitor_id = m.id
+            JOIN "group" g ON g.id = mg.group_id
+            JOIN status_page sp ON sp.id = g.status_page_id
+            WHERE sp.slug = ?
+              AND sp.published = 1
+              AND g.public = 1
+              AND g.active = 1
+              AND m.active = 1
+            GROUP BY m.id
+            ORDER BY m.id
+            ''',
+            (UPTIME_STATUS_SLUG,),
+        ).fetchall()
+    finally:
+        connection.close()
+
+    if not rows:
+        raise RuntimeError(
+            f'cap monitor publicat a la status page "{UPTIME_STATUS_SLUG}"')
+
+    down = []
+    pending = []
+    maintenance = []
+    up = 0
+    for name, status in rows:
+        if status == 1:
+            up += 1
+        elif status == 0:
+            down.append(name)
+        elif status == 3:
+            maintenance.append(name)
+        else:
+            pending.append(name)
+    return {
+        'up': up,
+        'total': len(rows),
+        'down': down,
+        'pending': pending,
+        'maintenance': maintenance,
         'updated': int(time.time()),
     }
 
@@ -302,6 +368,12 @@ def main():
             ]
         except Exception as error:  # el servei ha de continuar reintentant
             print(f'error docker: {error}', flush=True)
+
+        try:
+            write_json_atomic(
+                MONITOR_OUTPUT_PATH, uptime_monitor_status())
+        except Exception as error:
+            print(f'error uptime-kuma: {error}', flush=True)
 
         try:
             metrics = tracker.sample(last_container_ids)

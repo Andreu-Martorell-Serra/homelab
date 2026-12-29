@@ -153,8 +153,9 @@ visible.
 - **`disk`:** fins a 3 discs per pantalla, amb ús/total, percentatge i barra;
   si n’hi ha més, va rotant.
 - **`clock`:** hora i data en català.
-- **`services`:** contenidors del projecte Compose `homelab` en marxa sobre el
-  total, i quants n’hi ha aturats o no saludables.
+- **`services`:** monitors publicats a la status page d’Uptime Kuma en marxa
+  sobre el total (p. ex. `16/16`), i quants n’hi ha caiguts, pendents o en
+  manteniment.
 - **`mascot`:** el moix animat i reactiu segons l’estat de la màquina. Els
   estats principals, per ordre de prioritat, són: arrencant (primers 75 s),
   sense dades, servei caigut, còpia local fallida (persisteix fins al pròxim
@@ -197,7 +198,14 @@ llegibles per l’usuari `pironman5` a `/run/homelab/`:
 - `/run/homelab/docker-status.json`: `running`, `total`, `down`, `unhealthy` i
   `updated` dels contenidors del projecte `homelab`. Els serveis esperats
   s’obtenen de `docker compose ... config --services` i es refresquen cada
-  300 s.
+  300 s. El moix continua fent servir aquest fitxer per detectar contenidors
+  caiguts o no saludables.
+- `/run/homelab/monitor-status.json`: `up`, `total`, `down`, `pending`,
+  `maintenance` i `updated` dels monitors actius de la status page pública
+  d’Uptime Kuma (slug `homelab` per defecte). Es llegeix en mode només lectura
+  de `/srv/homelab/uptime-kuma/kuma.db`; es pot canviar amb `UPTIME_KUMA_DB` i
+  `UPTIME_KUMA_STATUS_SLUG`. Els estats 0 (caigut), 1 (amunt), 2 (pendent) i
+  3 (manteniment) es tradueixen a la pàgina `services` de l’OLED.
 - `/run/homelab/mascot-status.json`: `updated`, `activity`, mètriques
   (`container_cpu`, `network_bps`, `disk_bps`), i l’estat dels marcadors
   `backup` i `offsite`. L’activitat es considera sostinguda quan durant 5 s es

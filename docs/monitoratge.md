@@ -30,6 +30,10 @@ accepten `200-299` excepte on s'indiqui una altra resposta.
 | Públic /captionit/ | HTTP | `https://<DOMAIN>/captionit/` | `200-299` |
 | Públic /music/ | HTTP | `https://<DOMAIN>/music/` | `200-299` (segueix la redirecció) |
 
+La pàgina `services` de l'OLED de la Pironman llegeix l'estat d'aquests
+mateixos monitors publicats a la status page i mostra el recompte `16/16`
+(vegeu [pironman5.md](pironman5.md)).
+
 Els monitors interns de Homepage i de `caddy-local` envien la capçalera
 `Host: home.homelab:8080` perquè els contenidors només accepten aquest host
 i `caddy-local` respon `401` mentre `basic_auth` estigui actiu. El monitor de
