@@ -306,9 +306,9 @@ documentats.
   La llista d'usuaris privilegiats es desa a
   `${STATE_DIR}/showdown/config/usergroups.csv`, muntada de només lectura al
   contenidor i inclosa als backups.
-  El build fixa `websocket-driver@0.8.3`, `probe-image-size@7.6.0`,
-  `mysql2@3.27.0` i `tar@8.2.4` per corregir dependències vulnerables
-  detectades a l'auditoria.
+  El build fa servir `images/showdown/package-lock.json` i overrides controlats
+  al Dockerfile; després dels canvis cal revisar `npm audit --omit=dev` sobre
+  la imatge de producció abans de moure el commit upstream.
   `backdoor` i la consola de desenvolupament estan desactivats; la configuració
   conserva la seguretat estàndard del servidor. El perfil addicional
   `showdown-postgres` activa PostgreSQL només per a equips compartits; el rol

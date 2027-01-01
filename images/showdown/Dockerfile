@@ -8,16 +8,28 @@ RUN apt-get update \
 
 WORKDIR /opt/pokemon-showdown
 
+COPY package-lock.json /tmp/showdown-package-lock.json
+
 RUN git init \
     && git remote add origin https://github.com/smogon/pokemon-showdown.git \
     && git fetch --depth 1 origin "${SHOWDOWN_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
     && npm pkg set \
         'optionalDependencies.probe-image-size=7.6.0' \
+        'optionalDependencies.nodemailer=11.4.1' \
         'dependencies.mysql2=3.27.0' \
         'overrides.websocket-driver=0.8.3' \
         'overrides.tar=8.2.4' \
-    && npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
+        'overrides.brace-expansion=1.1.22' \
+        'overrides.mocha.brace-expansion=2.1.8' \
+        'overrides.cross-spawn=7.1.2' \
+        'overrides.http-cache-semantics=4.3.0' \
+        'overrides.ip-address=10.7.8' \
+        'overrides.socks=2.8.11' \
+        'overrides.minimatch=3.1.5' \
+        'overrides.mocha.minimatch=9.0.9' \
+        'overrides.tar-fs=2.1.6' \
+    && cp /tmp/showdown-package-lock.json package-lock.json \
     && npm ci --omit=dev \
     && npm run build \
     && rm -rf .git
