@@ -58,6 +58,11 @@ Els monitors no són una comprovació 1:1 dels contenidors:
 
 1. Afegeix el monitor intern corresponent (i el públic si el servei es publica
    a Internet) a Uptime Kuma, dins del grup de la status page.
-2. Actualitza la taula anterior i el checklist operatiu.
-3. Comprova que el monitor queda verd després del primer cicle i que no
+2. Assigna-hi els canals d'alerta aplicables: els monitors nous no els
+   hereten automàticament dels existents.
+3. Envia una notificació de prova des de la UI de Kuma i confirma'n la
+   recepció. Això comprova el canal; revisa també que el canal estigui assignat
+   al monitor.
+4. Actualitza la taula anterior i el checklist operatiu.
+5. Comprova que el monitor queda verd després del primer cicle i que no
    afegeixes credencials, dominis reals ni adreces internes al repositori.
