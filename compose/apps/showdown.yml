@@ -65,6 +65,7 @@ services:
       SHOWDOWN_DB_USER: ${SHOWDOWN_DB_USER:-showdown}
       SHOWDOWN_DB_PASSWORD: ${SHOWDOWN_DB_PASSWORD:-}
     volumes:
+      - ${STATE_DIR}/showdown/config/usergroups.csv:/app/config/usergroups.csv:ro
       - ${STATE_DIR}/showdown/logs:/app/logs
     cap_drop:
       - ALL

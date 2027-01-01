@@ -68,7 +68,13 @@ install -d -m 750 -o "$PUID" -g "$PGID" \
     "$STATE_DIR/jellyfin/cache"
 install -d -m 750 -o "$PUID" -g "$PGID" \
     "$STATE_DIR/showdown" \
+    "$STATE_DIR/showdown/config" \
     "$STATE_DIR/showdown/logs"
+if [[ ! -f "$STATE_DIR/showdown/config/usergroups.csv" ]]; then
+    install -m 640 -o "$PUID" -g "$PGID" /dev/null "$STATE_DIR/showdown/config/usergroups.csv"
+fi
+chown "$PUID:$PGID" "$STATE_DIR/showdown/config/usergroups.csv"
+chmod 640 "$STATE_DIR/showdown/config/usergroups.csv"
 install -d -m 700 "$STATE_DIR/showdown/postgres"
 install -d -m 755 "$CADDY_LOG_DIR"
 install -d -m 750 /var/log/homelab

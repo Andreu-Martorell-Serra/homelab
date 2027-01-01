@@ -303,6 +303,9 @@ documentats.
   `showdown_backend` i `egress`, sense publicar ports. La sortida només és
   necessària per contactar el servidor oficial d'autenticació. Caddy serveix
   `https://<SHOWDOWN_DOMAIN>/` i gestiona l'upgrade WebSocket automàticament.
+  La llista d'usuaris privilegiats es desa a
+  `${STATE_DIR}/showdown/config/usergroups.csv`, muntada de només lectura al
+  contenidor i inclosa als backups.
   El build fixa `websocket-driver@0.8.3`, `probe-image-size@7.6.0`,
   `mysql2@3.27.0` i `tar@8.2.4` per corregir dependències vulnerables
   detectades a l'auditoria.

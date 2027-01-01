@@ -90,9 +90,12 @@ if [[ -f "$HOMELAB_DIR/.env" ]]; then
         chmod 700 "$STATE_DIR/captionit" "$STATE_DIR/captionit/postgres" 2>/dev/null || true
     fi
     install -d -m 750 -o "$PUID" -g "$PGID" \
-        "$STATE_DIR/showdown" "$STATE_DIR/showdown/logs"
-    chown -R "$PUID:$PGID" "$STATE_DIR/showdown/logs"
-    chmod 750 "$STATE_DIR/showdown" "$STATE_DIR/showdown/logs"
+        "$STATE_DIR/showdown" "$STATE_DIR/showdown/config" "$STATE_DIR/showdown/logs"
+    chown -R "$PUID:$PGID" "$STATE_DIR/showdown/config" "$STATE_DIR/showdown/logs"
+    chmod 750 "$STATE_DIR/showdown" "$STATE_DIR/showdown/config" "$STATE_DIR/showdown/logs"
+    if [[ -f "$STATE_DIR/showdown/config/usergroups.csv" ]]; then
+        chmod 640 "$STATE_DIR/showdown/config/usergroups.csv"
+    fi
     install -d -m 700 "$STATE_DIR/showdown/postgres"
     if [[ -f "$PC_ENV_FILE" ]]; then
         chown root:root "$PC_ENV_FILE"

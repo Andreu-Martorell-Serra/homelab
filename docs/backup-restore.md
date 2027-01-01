@@ -13,8 +13,8 @@
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
   - `/srv/homelab` (estat persistent: Caddy data/certs, caddy-local
     data/config, FileBrowser db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
-    Homepage YAML, estat i logs de Showdown, i configuració de Jellyfin). Els directoris
-    de dades crues de MySQL
+    Homepage YAML, configuració d'usuaris privilegiats i logs de Showdown, i
+    configuració de Jellyfin). Els directoris de dades crues de MySQL
     (`drawings/mysql`) i PostgreSQL (`captionit/postgres` i
     `showdown/postgres`) s'exclouen perquè la còpia consistent és el dump SQL.
   - Dumps de bases de dades a `/var/backups/homelab/dumps` (MySQL de DRAWINGS
