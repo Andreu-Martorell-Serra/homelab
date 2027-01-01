@@ -1,0 +1,10 @@
+{$SHOWDOWN_DOMAIN} {
+	import security_headers
+	import log_common
+
+	header X-Robots-Tag "noindex, nofollow"
+
+	reverse_proxy showdown:8000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

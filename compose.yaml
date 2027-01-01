@@ -9,6 +9,7 @@ include:
   - compose/apps/drawings.yml
   - compose/apps/captionit.yml
   - compose/apps/jellyfin.yml
+  - compose/apps/showdown.yml
   - compose/adguard.yml
   - compose/monitoring.yml
   - compose/templates/apache-php.yml
@@ -20,7 +21,7 @@ networks:
     name: homelab_edge
     internal: true
 
-  # Egress: només Caddy (ACME/Let's Encrypt, OCSP, DNS extern).
+  # Egress: Caddy (ACME) i Showdown (servidor oficial d'autenticació).
   egress:
     name: homelab_egress
 
@@ -49,6 +50,10 @@ networks:
 
   captionit_backend:
     name: homelab_captionit_backend
+    internal: true
+
+  showdown_backend:
+    name: homelab_showdown_backend
     internal: true
 
   # Xarxes amb sortida per a serveis de monitoratge/DNS.

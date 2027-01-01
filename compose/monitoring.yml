@@ -143,6 +143,7 @@ services:
       # {{HOMEPAGE_VAR_DOMAIN}} per als enllaços públics (/files/, /barcodes/,
       # /drawings/) i els enllaços locals / rutes del caddy-local per a la resta.
       HOMEPAGE_VAR_DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+      HOMEPAGE_VAR_SHOWDOWN_DOMAIN: ${SHOWDOWN_DOMAIN:-showdown.${DOMAIN}}
       # Credencials dels widgets (es resolen amb {{HOMEPAGE_VAR_*}} als YAML).
       HOMEPAGE_VAR_ADGUARD_USER: ${HOMEPAGE_VAR_ADGUARD_USER:-admin}
       HOMEPAGE_VAR_ADGUARD_PASSWORD: ${HOMEPAGE_VAR_ADGUARD_PASSWORD:-CHANGE_ME_ADGUARD_ADMIN_PASSWORD}

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/pc-common.sh"
+
+if [[ $# -eq 1 ]]; then
+    action="$1"
+elif [[ $# -eq 2 && "$1" == "exec" ]]; then
+    action="exec:$2"
+else
+    printf 'Ús: pc-run {status|backup-status|wake-only|shutdown|sleep|resume|exec <allowlisted-action>}\n' >&2
+    exit 2
+fi
+
+case "$action" in
+    status)
+        remote_command="Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,LastBootUpTime | Format-List"
+        ;;
+    backup-status|exec:backup-share-status)
+        remote_command="Get-SmbShare -Name 'HomelabBackups' -ErrorAction Stop | Select-Object Name,Path,Description | Format-List"
+        ;;
+    exec:disk-status)
+        remote_command="Get-Volume | Where-Object DriveType -eq Fixed | Select-Object DriveLetter,FileSystemLabel,SizeRemaining,Size | Format-Table -AutoSize"
+        ;;
+    exec:os-version)
+        remote_command="Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,LastBootUpTime | Format-List"
+        ;;
+    wake-only)
+        exec "$SCRIPT_DIR/pc-wake"
+        ;;
+    resume)
+        exec "$SCRIPT_DIR/pc-wake"
+        ;;
+    shutdown)
+        remote_command="shutdown.exe /s /t 60 /c 'Shutdown requested through homelab'"
+        ;;
+    sleep)
+        remote_command="rundll32.exe powrprof.dll,SetSuspendState 0,1,0"
+        ;;
+    *)
+        printf 'ERROR: acció no permesa: %s\n' "$action" >&2
+        exit 2
+        ;;
+esac
+
+pc_load_environment
+pc_validate_environment
+pc_log "Acció sol·licitada: $action"
+if [[ "$action" != "wake-only" && "$action" != "resume" ]]; then
+    "$SCRIPT_DIR/pc-wake"
+    if ! pc_host_is_private; then
+        pc_log "ERROR: PC_HOST no resol exclusivament a adreces privades"
+        exit 1
+    fi
+    if ssh \
+        -o HostName="$PC_HOST" \
+        -o ProxyCommand=none \
+        -o ProxyJump=none \
+        -o PermitLocalCommand=no \
+        -o ClearAllForwardings=yes \
+        -o BatchMode=yes \
+        -o ConnectTimeout=15 \
+        -o StrictHostKeyChecking=yes \
+        -p "$PC_PORT" \
+        "$PC_SSH_ALIAS" \
+        "powershell.exe -NoProfile -NonInteractive -Command \"$remote_command\""; then
+        pc_log "Acció completada: $action"
+    else
+        result=$?
+        pc_log "ERROR: ha fallat l'acció $action (ssh exit $result)"
+        exit "$result"
+    fi
+fi

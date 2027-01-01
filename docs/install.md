@@ -96,6 +96,26 @@ Per activar també AdGuard Home, Uptime Kuma i Homepage, defineix
 `docker compose --profile music up -d jellyfin`. El bootstrap ja crea
 `STATE_DIR/jellyfin/config` i `STATE_DIR/jellyfin/cache` amb propietari
 `PUID:PGID`; si no l'has executat, crea'ls manualment amb aquests permisos.
+
+Pokémon Showdown és opcional. Configura `SHOWDOWN_DOMAIN` i el seu registre
+DNS; després inicia el perfil:
+
+```bash
+docker compose --profile showdown up -d --build showdown
+```
+
+Per activar també els equips compartits emmagatzemats a PostgreSQL, genera
+`SHOWDOWN_DB_PASSWORD`, posa `SHOWDOWN_POSTGRES_ENABLED=1` a `.env` i activa
+els dos perfils:
+
+```bash
+docker compose --profile showdown --profile showdown-postgres up -d --build showdown showdown-db
+```
+
+La base de dades no publica cap port i només és accessible des del servei
+Showdown. Si PostgreSQL no s'activa, els equips personals continuen desats al
+navegador i no hi ha emmagatzematge d'equips al servidor.
+
 Revisa els logs abans de publicar cap ruta.
 
 Caddy necessita que el domini configurat resolgui a l'adreça pública i que el
@@ -122,6 +142,9 @@ els scripts i les unitats descrits a [pironman5.md](pironman5.md).
 
 Els monitors esperats d'Uptime Kuma i el criteri per cobrir els contenidors
 són a [monitoratge.md](monitoratge.md).
+
+Per configurar Wake-on-LAN i les accions allowlisted del PC, segueix
+[control-pc.md](control-pc.md).
 
 ## 7. Desplegament automàtic
 

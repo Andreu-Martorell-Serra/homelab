@@ -1,7 +1,8 @@
-# Caddyfile global - Raspberry Pi 5 homelab (només domini públic)
+# Caddyfile global - Raspberry Pi 5 homelab (llocs públics)
 # El domini públic surt de DOMAIN (.env via compose/proxy.yml).
 # Les rutes públiques del domini principal són /files/, /barcodes/, /drawings/,
-# /captionit/ i /music/ (proxy/sites/00-homelab.caddy).
+# /captionit/ i /music/ (proxy/sites/00-homelab.caddy). Pokémon Showdown té
+# un subdomini propi (proxy/sites/20-showdown.caddy).
 # AdGuard Home, Uptime Kuma i Homepage no es publiquen aquí; Jellyfin només
 # exposa la seva API/stream a /music/ i la UI web queda restringida a LAN.
 # Els panells i la UI local viuen a proxy/Caddyfile.local (caddy-local,

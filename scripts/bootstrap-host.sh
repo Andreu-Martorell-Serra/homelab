@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Crea directoris d'estat, espai de dades de FileBrowser i configuració inicial,
-# Caddy públic i caddy-local, Homepage, AdGuard Home, Uptime Kuma, CaptionIt i
-# Jellyfin.
+# Crea directoris d'estat, espai de dades i configuració inicial dels serveis.
 # Ús: sudo bash /opt/homelab/scripts/bootstrap-host.sh
 set -euo pipefail
 
@@ -28,6 +26,7 @@ HOMELAB_DIR="${HOMELAB_DIR:-$DEFAULT_HOMELAB_DIR}"
 STATE_DIR="${STATE_DIR:-/srv/homelab}"
 NAS_DATA_DIR="${NAS_DATA_DIR:-/srv/nas}"
 CADDY_LOG_DIR="${CADDY_LOG_DIR:-/var/log/caddy}"
+PC_ENV_FILE="${PC_ENV_FILE:-/etc/homelab/pc.env}"
 PUID="${PUID:-1000}"
 PGID="${PGID:-1000}"
 
@@ -67,10 +66,21 @@ install -d -m 750 -o "$PUID" -g "$PGID" \
     "$STATE_DIR/jellyfin" \
     "$STATE_DIR/jellyfin/config" \
     "$STATE_DIR/jellyfin/cache"
+install -d -m 750 -o "$PUID" -g "$PGID" \
+    "$STATE_DIR/showdown" \
+    "$STATE_DIR/showdown/logs"
+install -d -m 700 "$STATE_DIR/showdown/postgres"
 install -d -m 755 "$CADDY_LOG_DIR"
+install -d -m 750 /var/log/homelab
+touch /var/log/homelab/pc-run.log
+chmod 600 /var/log/homelab/pc-run.log
 install -d -m 750 /var/backups/homelab /var/backups/homelab/dumps
 install -d -m 755 /var/lib/homelab
 install -d -m 700 /etc/homelab
+
+if [[ ! -f "$PC_ENV_FILE" ]]; then
+    install -m 600 "$HOMELAB_DIR/scripts/pc.env.example" "$PC_ENV_FILE"
+fi
 
 # AdGuard Home: el contenidor corre com a root; conf i work 700 (AdGuard
 # comprova permisos i vol 0700 al directori de treball).
@@ -118,5 +128,6 @@ chmod 700 /var/backups/homelab /var/backups/homelab/dumps
 # Permisos d'execució dels scripts (systemd ExecStart requereix +x)
 if [[ -d "$HOMELAB_DIR/scripts" ]]; then
     chmod 0755 "$HOMELAB_DIR"/scripts/*.sh 2>/dev/null || true
+    chmod 0755 "$HOMELAB_DIR/scripts/pc-wake" "$HOMELAB_DIR/scripts/pc-run"
 fi
 echo "Bootstrap completat."

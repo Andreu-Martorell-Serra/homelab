@@ -328,6 +328,7 @@ fi
 # Estat cru de MySQL/PostgreSQL: la còpia consistent és el dump SQL
 EXCLUDE_ARGS+=(--exclude "${STATE_DIR}/drawings/mysql")
 EXCLUDE_ARGS+=(--exclude "${STATE_DIR}/captionit/postgres")
+EXCLUDE_ARGS+=(--exclude "${STATE_DIR}/showdown/postgres")
 # Cau i transcodificacions de Jellyfin: dades temporals reconstruïbles.
 EXCLUDE_ARGS+=(--exclude "${STATE_DIR}/jellyfin/cache")
 # La contrasenya del repo no es copia dins del mateix repo (ha de viure fora)

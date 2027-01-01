@@ -3,7 +3,7 @@
 Les adreces i dominis entre claudàtors són valors de configuració, no dades de
 producció.
 
-## 1. Flux de domini únic i rutes públiques
+## 1. Flux de dominis i rutes públiques
 
 ```text
 Client (navegador) ──HTTPS──► Router :443 ──► Caddy públic (container)
@@ -15,6 +15,7 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy públic (con
                                               ├─ /drawings/ → drawings-app:8080 (X-Forwarded-Prefix)
                                               ├─ /captionit/ → web estàtica + captionit-api:8080 (/api/*)
                                               ├─ /music/    → jellyfin:8096 (streaming; admin no-LAN bloquejat)
+                         Host: SHOWDOWN_DOMAIN ─► showdown:8000 (WebSocket)
                                               ├─ /cliente…  → fitxers .caddy de clients
                                               └─ resta      → 404
 
@@ -32,17 +33,19 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 
 ### Domini, DDNS i rutes
 
-1. **Domini públic únic**: defineix `DOMAIN` amb un domini que controlis.
-   No hi ha subdominis públics: tot el que s'exposa a Internet viu sota el
-   mateix domini amb prefixos de ruta:
+1. **Domini públic**: defineix `DOMAIN` amb un domini que controlis. Les
+   aplicacions principals viuen sota aquest domini amb prefixos:
    - `https://<DOMAIN>/files/` → FileBrowser
    - `https://<DOMAIN>/barcodes/` → Barcodes
    - `https://<DOMAIN>/drawings/` → DRAWINGS
    - `https://<DOMAIN>/captionit/` → CaptionIt (web + API Java)
    - `https://<DOMAIN>/music/` → Jellyfin (streaming i descàrregues per usuaris normals)
-   - qualsevol altra ruta (incloent `/`, `/api/`, `/postgrest/`, `/sse/` i les
-     formes sense barra final, que redirigeixen 308 a la forma amb `/`) retorna
-     **404**.
+   - qualsevol altra ruta (incloent `/`, `/api/`, `/postgrest/` i `/sse/`)
+     retorna **404**.
+   Pokémon Showdown és opcional i usa el seu propi `SHOWDOWN_DOMAIN` perquè
+   pugui servir la interfície i negociar WebSockets des de l'arrel sense
+   reescriure prefixos. El registre DNS apunta al mateix Caddy; no s'obre cap
+   port nou a l'host.
 2. **DDNS DuckDNS**: `scripts/ddns-update.sh` + `systemd/homelab-ddns.timer`
    consulten la IP pública i actualitzen el registre `A` de
    el domini configurat. El domini i el token es llegeixen de
@@ -73,8 +76,8 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 ### TLS / ACME
 
 - El Caddy públic escolta 80/tcp i 443/tcp + 443/udp (HTTP/3) i redirigeix
-  HTTP→HTTPS. Demana un certificat Let's Encrypt per a `DOMAIN` (i per a cada
-  domini de client actiu) via HTTP-01; els certificats es guarden a
+  HTTP→HTTPS. Demana certificats Let's Encrypt per a `DOMAIN`,
+  `SHOWDOWN_DOMAIN` i cada domini de client actiu via HTTP-01; els certificats es guarden a
   `${STATE_DIR}/caddy/data` (persistent, inclòs a restic) i es renoven
   automàticament.
 - Renovació i altes: `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`
@@ -102,9 +105,10 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 | Xarxa | `internal` | Contingut | Per què |
 | --- | --- | --- | --- |
 | `edge` | sí | Caddy públic, `caddy-local` i serveis publicats/local, inclòs Jellyfin | Ingress només des dels Caddy; sense sortida a Internet per als serveis |
-| `egress` | no | Només Caddy públic | ACME, OCSP, resolució DNS de Let's Encrypt |
+| `egress` | no | Caddy públic + Pokémon Showdown | ACME per Caddy; servidor oficial d'autenticació per Showdown |
 | `drawings_backend` | sí | `drawings-app` + `drawings-mysql` | BD inaccessible des de `edge` |
 | `captionit_backend` | sí | `captionit-db` + `captionit-api` | PostgreSQL de CaptionIt inaccessible des de `edge`; només l'API hi parla |
+| `showdown_backend` | sí | PostgreSQL opcional de Showdown + `showdown` | PostgreSQL d'equips accessible només per Showdown |
 | `monitoring` | no | `uptime-kuma` + `homepage` | Sortida per a alertes i comprovacions HTTPS públiques |
 | `dns_egress` | no | Només `adguard` | AdGuard consulta resolvers upstream |
 | `socket_proxy` | sí | `homepage` + `docker-socket-proxy` | Socket Docker en només lectura, aïllat de `edge` |
@@ -185,6 +189,8 @@ Límits definits als fitxers Compose (`mem_limit`). Pressupost:
 | DRAWINGS MySQL | 1 GB | `performance_schema=OFF`, `innodb_buffer_pool_size=256M`, `max_connections=40` |
 | CaptionIt web / API | 128 MB / 512 MB | build Vite estàtic i backend Java 25/Spring Boot |
 | Jellyfin | 1 GB | perfil opcional `music`; direct play recomanat, cache/transcodificacions excloses del backup |
+| Pokémon Showdown | 768 MB | perfil opcional `showdown`, Node 22.24 fixat |
+| Showdown PostgreSQL | 384 MB | perfil addicional `showdown-postgres`, només per a equips |
 | CaptionIt PostgreSQL | 768 MB | `shared_buffers` baix, `max_connections` limitat |
 | AdGuard Home | 256 MB | DNS + panell |
 | Uptime Kuma | 256 MB | SQLite local |
@@ -240,8 +246,8 @@ AdGuard Home, Uptime Kuma, Homepage i la interfície administrativa completa de
 Jellyfin es serveixen per `caddy-local` (`proxy/Caddyfile.local`, contenidor
 `homelab-caddy-local`, imatge `homelab/caddy:local`, port `${LAN_IP}:8080`
 enllaçat només a LAN). CaptionIt hi té només una redirecció a HTTPS. El Caddy
-públic té un únic fitxer de lloc (`proxy/sites/00-homelab.caddy`) i només
-publica les rutes documentades.
+públic importa fitxers de lloc de `proxy/sites/` i només publica els serveis
+documentats.
 
 - **AdGuard Home** (`homelab-adguard`, `compose/adguard.yml`, perfil
   `monitoring`): mode bridge a `edge` + `dns_egress`; publica només
@@ -270,7 +276,8 @@ publica les rutes documentades.
   YAML versionats a `homepage/config/` (es copien a
   `${STATE_DIR}/homepage/config` al bootstrap) i sense secrets: fan servir
   `{{HOMEPAGE_VAR_*}}` (`HOMEPAGE_VAR_DOMAIN` per als enllaços públics
-  `/files/`, `/barcodes/`, `/drawings/`, `/captionit/` i `/music/`, i els hostnames
+  `/files/`, `/barcodes/`, `/drawings/`, `/captionit/` i `/music/`;
+  `HOMEPAGE_VAR_SHOWDOWN_DOMAIN` per al subdomini públic; i els hostnames
   `*.homelab:8080` per
   als panells locals; credencials passades per `.env`). Veu l'estat dels
   contenidors amb `docker-socket-proxy`
@@ -289,6 +296,17 @@ publica les rutes documentades.
   usuaris normals no tenen permisos d'administració ni d'escriptura/esborrat.
   Finamp es configura amb el base URL públic `/music`; la cache del client és
   local i Restic exclou `${STATE_DIR}/jellyfin/cache`.
+- **Pokémon Showdown** (`homelab-showdown`, `compose/apps/showdown.yml`, perfil
+  `showdown`): imatge pròpia basada en `node:22.24.0-bookworm-slim` i el commit
+  fixat al Dockerfile; només s'uneix a `edge` i a la xarxa interna
+  `showdown_backend` i `egress`, sense publicar ports. La sortida només és
+  necessària per contactar el servidor oficial d'autenticació. Caddy serveix
+  `https://<SHOWDOWN_DOMAIN>/` i gestiona l'upgrade WebSocket automàticament.
+  `backdoor` i la consola de desenvolupament estan desactivats; la configuració
+  conserva la seguretat estàndard del servidor. El perfil addicional
+  `showdown-postgres` activa PostgreSQL només per a equips compartits; el rol
+  configurat inicialment requereix un compte autoconfirmat. Les dades SQL es
+  bolquen amb `pg_dumpall`; el directori de dades cru queda exclòs de restic.
 - **CaptionIt** (`compose/apps/captionit.yml`, perfil `apps`, sota
   `https://<DOMAIN>/captionit/`, Opció B):
   - `captionit-db`: `postgres:17.6-bookworm`, només a `captionit_backend`,

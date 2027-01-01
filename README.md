@@ -20,6 +20,7 @@ credencials.
 | DRAWINGS | Spring Boot + MySQL | Dibuix col·laboratiu amb persistència |
 | CaptionIt | Java/Spring Boot + PostgreSQL i frontend web | Joc web amb API i SSE autenticats |
 | Jellyfin + Finamp | Jellyfin + clients Finamp | Música self-hosted; servei opcional del perfil `music` |
+| Pokémon Showdown | Node.js + PostgreSQL opcional | Servidor de batalles i emmagatzematge opcional d'equips |
 | AdGuard Home | AdGuard Home | DNS i filtratge per a la xarxa local |
 | Uptime Kuma | Uptime Kuma | Monitoratge dels serveis |
 | Homepage | Homepage | Panell d'estat i accessos |
@@ -33,6 +34,12 @@ només després de validar-ho a la Pi i als clients reals.
 
 Els serveis opcionals Apache/PHP i Tomcat són plantilles i no s'inicien per
 defecte. Les bases de dades no publiquen ports a l'host.
+
+Pokémon Showdown és opcional (`--profile showdown`), usa una revisió fixa del
+servidor oficial i es publica a `SHOWDOWN_DOMAIN` mitjançant Caddy. El perfil
+`showdown-postgres` activa opcionalment la base de dades per als equips
+compartits. Consulta [docs/install.md](docs/install.md) i
+[docs/architecture.md](docs/architecture.md).
 
 ## Requisits
 
@@ -57,6 +64,10 @@ Per activar també DNS i monitoratge, defineix `COMPOSE_PROFILES=apps,monitoring
 a `.env`. Consulta [docs/install.md](docs/install.md) per a la instal·lació
 completa i [docs/architecture.md](docs/architecture.md) per a les decisions
 d'arquitectura.
+
+Per controlar un PC de la LAN amb accions allowlisted, configura
+[docs/control-pc.md](docs/control-pc.md); els valors locals viuen a
+`/etc/homelab/pc.env`.
 
 ## CI/CD
 
@@ -105,6 +116,7 @@ fer funcionar el desplegament autenticat.
 - [Instal·lació](docs/install.md)
 - [Arquitectura](docs/architecture.md)
 - [Accés remot, Tailscale i tmux](docs/acces-remot.md)
+- [Control del PC i Wake-on-LAN](docs/control-pc.md)
 - [Monitoratge i Uptime Kuma](docs/monitoratge.md)
 - [Checklist operativa](docs/checklist.md)
 - [Backups i recuperació](docs/backup-restore.md)

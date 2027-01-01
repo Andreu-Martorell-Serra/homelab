@@ -2,9 +2,8 @@ x-caddy-build: &caddy-build
   context: ${HOMELAB_DIR}/images/caddy
 
 services:
-  # Caddy públic: només 80/443 al router i les rutes documentades del domini
-  # (/files/, /barcodes/, /drawings/, /captionit/, /music/).
-  # Vegeu proxy/sites/00-homelab.caddy.
+  # Caddy públic: només 80/443 al router i els llocs documentats.
+  # Vegeu els fitxers de proxy/sites/.
   caddy:
     # Imatge propi: Caddy 2.10.2 + mòdul rate_limit (images/caddy/Dockerfile).
     build: *caddy-build
@@ -34,6 +33,7 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
       DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+      SHOWDOWN_DOMAIN: ${SHOWDOWN_DOMAIN:-showdown.${DOMAIN}}
     cap_drop:
       - ALL
     cap_add:

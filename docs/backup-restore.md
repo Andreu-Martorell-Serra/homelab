@@ -12,12 +12,13 @@
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
   - `/srv/homelab` (estat persistent: Caddy data/certs, caddy-local
     data/config, FileBrowser db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
-    Homepage YAML, estat de CaptionIt i configuració de Jellyfin). Els directoris
+    Homepage YAML, estat de CaptionIt, Showdown i configuració de Jellyfin). Els directoris
     de dades crues de MySQL
-    (`drawings/mysql`) i PostgreSQL (`captionit/postgres`) s'exclouen perquè la
-    còpia consistent és el dump SQL.
+    (`drawings/mysql`) i PostgreSQL (`captionit/postgres` i
+    `showdown/postgres`) s'exclouen perquè la còpia consistent és el dump SQL.
   - Dumps de bases de dades a `/var/backups/homelab/dumps` (MySQL de DRAWINGS
-    i PostgreSQL de CaptionIt, configurats a `MYSQL_CONTAINERS` i
+    i PostgreSQL de CaptionIt i, si s'ha activat el perfil corresponent,
+    Showdown; configurats a `MYSQL_CONTAINERS` i
     `POSTGRES_CONTAINERS` de `backup.env`): `mysqldump --single-transaction
     --routines --triggers --events --complete-insert --extended-insert
     --databases "$MYSQL_DATABASE"` (només `drawingsdb`, no tot el sistema
@@ -100,7 +101,8 @@ d'escriptura.
 3. Crea els dumps SQL a `/var/backups/homelab/dumps/<timestamp>`.
    - MySQL: executa `mysqldump` dins del contenidor MySQL si està corrent.
    - PostgreSQL: `pg_dumpall --clean --if-exists` per cada contenidor llistat a
-     `POSTGRES_CONTAINERS` (per defecte `homelab-captionit-db`).
+     `POSTGRES_CONTAINERS` (per defecte `homelab-captionit-db` i
+     `homelab-showdown-db`; els contenidors inactius s'ometen).
    - Els dumps tenen permisos `600`.
 4. Atura breument FileBrowser (si està corrent i `STOP_FILEBROWSER_FOR_BACKUP=1`)
    per copiar `filebrowser.db` de forma consistent, i Uptime Kuma (si està
@@ -275,6 +277,19 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
      docker compose exec -T captionit-db psql -U postgres -d postgres
    docker compose up -d
    ```
+
+   Si s'havia activat PostgreSQL per als equips de Showdown, inicia'n el perfil
+   abans d'importar el dump corresponent:
+
+   ```bash
+   docker compose --profile showdown --profile showdown-postgres up -d showdown-db
+   cat /var/backups/homelab/dumps/<timestamp>/postgres-homelab-showdown-db.sql | \
+     docker compose --profile showdown --profile showdown-postgres exec -T showdown-db psql -U showdown -d postgres
+   docker compose --profile showdown --profile showdown-postgres up -d showdown
+   ```
+
+   La base de dades només es necessita per als equips compartits del servidor;
+   si no s'activa `showdown-postgres`, no s'ha de restaurar aquest dump.
 
    (Si el volum de MySQL o PostgreSQL és nou, això restaura esquema i dades.
    Els scripts `initdb` de CaptionIt només s'executen amb el volum buit; no es

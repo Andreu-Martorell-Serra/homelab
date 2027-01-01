@@ -116,3 +116,6 @@ ssh homelab 'tailscale status | head'
 Si `ssh homelab` deixa de respondre fora de la LAN, comprova que Tailscale
 està actiu al portàtil/mòbil i que la regla `SSH Tailscale` apareix a
 `sudo ufw status verbose` de la Pi.
+
+Per controlar un PC Windows de la LAN amb Wake-on-LAN i operacions allowlisted,
+consulta [control-pc.md](control-pc.md).

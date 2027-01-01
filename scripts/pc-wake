@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 0 ]]; then
+    printf 'Ús: pc-wake\n' >&2
+    exit 2
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/pc-common.sh"
+
+pc_load_environment
+pc_validate_environment
+
+if ! pc_host_is_private; then
+    printf 'ERROR: PC_HOST no resol exclusivament a adreces privades\n' >&2
+    exit 1
+fi
+
+if pc_is_reachable; then
+    pc_log "PC ja disponible a PC_HOST:PC_PORT"
+    exit 0
+fi
+
+send_magic_packet() {
+    if command -v wakeonlan >/dev/null 2>&1 && wakeonlan -p 9 "$PC_MAC" >/dev/null 2>&1; then
+        return 0
+    fi
+    python3 -c 'import socket,sys
+mac = bytes.fromhex(sys.argv[1].replace(":", ""))
+packet = b"\xff" * 6 + mac * 16
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    sock.sendto(packet, ("255.255.255.255", 9))' "$PC_MAC"
+}
+
+send_magic_packet
+started=$SECONDS
+last_packet=$SECONDS
+while (( SECONDS - started < 110 )); do
+    sleep 5
+    if pc_is_reachable; then
+        pc_log "PC disponible després de WoL"
+        exit 0
+    fi
+    if (( SECONDS - last_packet >= 20 )); then
+        send_magic_packet
+        last_packet=$SECONDS
+    fi
+done
+
+pc_log "ERROR: el PC no ha acceptat connexions a PC_HOST:PC_PORT després de 110 segons"
+exit 1

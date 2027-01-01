@@ -39,6 +39,9 @@ d'usuari, dominis o informació del NAS.
       certificats TLS.
 - [ ] Els panells locals només són accessibles des de la xarxa local.
 - [ ] Els monitors i les notificacions d'Uptime Kuma reflecteixen l'estat real.
+- [ ] Si Pokémon Showdown està activat, el subdomini configurat resol a Caddy,
+      WebSockets funcionen i el perfil PostgreSQL s'activa només si es volen
+      equips compartits.
 - [ ] Uptime Kuma té actius i en verd els 16 monitors de
       [monitoratge.md](monitoratge.md), inclosos Homepage, Uptime Kuma,
       `caddy-local` i la ruta pública `/music/`.
@@ -49,6 +52,9 @@ d'usuari, dominis o informació del NAS.
       actiu, també fora de la LAN.
 - [ ] `tmux new -A -s homelab` manté la sessió després de tallar i reconnectar
       la connexió; `tmux ls` la mostra.
+- [ ] Si s'ha configurat el control del PC, Wake-on-LAN i cada acció
+      `pc-run` permesa s'han provat; el port SSH del PC només accepta connexions
+      de la LAN i no està reenviat al router.
 - [ ] Els panells i el DNS no són accessibles des del tailnet sense una
       configuració explícita addicional.
 

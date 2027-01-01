@@ -59,7 +59,8 @@ done
 for c in homelab-barcodes homelab-drawings-mysql homelab-drawings-app \
          homelab-captionit-db homelab-captionit-api homelab-captionit-web \
          homelab-adguard homelab-uptime-kuma homelab-homepage homelab-docker-socket-proxy \
-         homelab-apache-php homelab-tomcat homelab-jellyfin; do
+         homelab-apache-php homelab-tomcat homelab-jellyfin homelab-showdown \
+         homelab-showdown-db; do
     if ! st="$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null)"; then
         st=missing
     fi
@@ -168,6 +169,13 @@ if [[ "$(docker inspect -f '{{.State.Running}}' homelab-homepage 2>/dev/null || 
     else
         fail "Homepage no respon"
     fi
+    if [[ "$(docker inspect -f '{{.State.Running}}' homelab-showdown 2>/dev/null || echo false)" == "true" ]]; then
+        if docker exec homelab-showdown node -e "fetch('http://127.0.0.1:8000/').then(r=>process.exit(r.status < 500 ? 0 : 1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+            ok "Pokémon Showdown respon a 127.0.0.1:8000"
+        else
+            fail "Pokémon Showdown no respon"
+        fi
+    fi
 fi
 
 # Caddy config i TLS
@@ -226,6 +234,7 @@ check_cert_if_site() {
 }
 
 check_cert_if_site "00-homelab.caddy" "${DOMAIN:-}"
+check_cert_if_site "20-showdown.caddy" "${SHOWDOWN_DOMAIN:-}"
 
 # Backup restic
 if mountpoint -q "$BACKUP_MOUNT" && command -v restic >/dev/null 2>&1 && [[ -f "${RESTIC_PASSWORD_FILE:-/etc/homelab/restic-password}" ]]; then

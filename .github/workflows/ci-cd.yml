@@ -66,7 +66,7 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
       - name: Validar scripts Bash
         run: |
-          for script in scripts/*.sh; do
+          for script in scripts/*.sh scripts/pc-wake scripts/pc-run; do
             bash -n "$script"
           done
       - name: Validar whitespace
@@ -135,6 +135,10 @@ jobs:
             context: apps/CaptionIt/frontend
             file: images/captionit/web.Dockerfile
             cache_scope: captionit-web-arm64
+          - package: showdown
+            context: images/showdown
+            file: images/showdown/Dockerfile
+            cache_scope: showdown-arm64
     steps:
       - name: Checkout homelab
         uses: actions/checkout@v4

@@ -29,6 +29,11 @@
         description: Música self-hosted i administració només LAN
         server: homelab
         container: homelab-jellyfin
+    - Pokémon Showdown:
+        href: "https://{{HOMEPAGE_VAR_SHOWDOWN_DOMAIN}}/"
+        description: Servidor de batalles Pokémon
+        server: homelab
+        container: homelab-showdown
 
 - Fitxers i xarxa:
     - FileBrowser:

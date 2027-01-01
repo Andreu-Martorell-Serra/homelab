@@ -5,6 +5,7 @@
 #   https://{$DOMAIN}/drawings/  -> DRAWINGS (imatge amb prefix /drawings)
 #   https://{$DOMAIN}/captionit/ -> CaptionIt (web + API Java/Spring Boot)
 #   https://{$DOMAIN}/music/     -> Jellyfin (música; sense panell d'admin remot)
+#   https://{$SHOWDOWN_DOMAIN}/  -> Pokémon Showdown (servidor WebSocket)
 #
 # La resta de rutes del domini retornen 404. AdGuard Home, Uptime Kuma i
 # Homepage NO es publiquen aquí. La UI web de Jellyfin es bloqueja fora de LAN;
