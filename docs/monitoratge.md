@@ -7,7 +7,7 @@ instància local; el repositori només documenta els monitors esperats.
 
 ## Monitors esperats
 
-La instància té **16 monitors actius** agrupats a la status page local
+La instància té **18 monitors actius** agrupats a la status page local
 (`<slug>`), amb interval de 60 s, reintent de 60 s i 0 reintents. Els HTTP
 accepten `200-299` excepte on s'indiqui una altra resposta.
 
@@ -19,6 +19,7 @@ accepten `200-299` excepte on s'indiqui una altra resposta.
 | CaptionIt API /health (intern) | HTTP | `http://captionit-api:8080/captionit/api/health` | `200-299` |
 | FileBrowser (intern) | HTTP | `http://filebrowser:8080/` | `200-299` |
 | Jellyfin /health (intern) | HTTP | `http://jellyfin:8096/health` | `200-299` |
+| Pokémon Showdown (intern) | HTTP | `http://showdown:8000/` | `200-299` |
 | Homepage (intern) | HTTP | `http://homepage:3000/` amb `Host: home.homelab:8080` | `200-299` |
 | Uptime Kuma (intern) | HTTP | `http://uptime-kuma:3001/dashboard` | `200-299` |
 | AdGuard DNS (LAN) | DNS | consulta `<DOMAIN>` contra `LAN_IP:53` | Resolució correcta |
@@ -29,9 +30,10 @@ accepten `200-299` excepte on s'indiqui una altra resposta.
 | Públic /drawings/ | HTTP | `https://<DOMAIN>/drawings/` | `200-299` |
 | Públic /captionit/ | HTTP | `https://<DOMAIN>/captionit/` | `200-299` |
 | Públic /music/ | HTTP | `https://<DOMAIN>/music/` | `200-299` (segueix la redirecció) |
+| Públic Showdown HTTPS | HTTP | `https://<SHOWDOWN_DOMAIN>/` | `200-299` |
 
 La pàgina `services` de l'OLED de la Pironman llegeix l'estat d'aquests
-mateixos monitors publicats a la status page i mostra el recompte `16/16`
+mateixos monitors publicats a la status page i mostra el recompte `18/18`
 (vegeu [pironman5.md](pironman5.md)).
 
 Els monitors interns de Homepage i de `caddy-local` envien la capçalera
@@ -40,10 +42,9 @@ i `caddy-local` respon `401` mentre `basic_auth` estigui actiu. El monitor de
 Homepage comprova el contenidor directament; el de `caddy-local` comprova que
 el proxy local i l'autenticació responen.
 
-## Per què 16 monitors i 14 contenidors
+## Per què hi ha més monitors que contenidors
 
-Hi ha 14 contenidors en marxa, però els monitors no són 1:1 amb els
-contenidors:
+Els monitors no són una comprovació 1:1 dels contenidors:
 
 - Hi ha comprovacions internes i públiques del mateix servei (per exemple
   Barcodes o FileBrowser) per detectar tant una fallada del contenidor com una
@@ -51,7 +52,7 @@ contenidors:
 - `captionit-db`, `drawings-mysql` i `docker-socket-proxy` són a xarxes
   internes i no es monitoritzen des d'Uptime Kuma; els seus healthchecks de
   Compose i la integració Docker de Homepage en mostren l'estat.
-- `caddy` queda cobert pels cinc monitors públics, que passen per ell.
+- `caddy` queda cobert pels monitors públics, que passen per ell.
 
 ## En afegir un servei nou
 

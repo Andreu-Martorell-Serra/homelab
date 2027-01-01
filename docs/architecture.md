@@ -302,6 +302,9 @@ documentats.
   `showdown_backend` i `egress`, sense publicar ports. La sortida només és
   necessària per contactar el servidor oficial d'autenticació. Caddy serveix
   `https://<SHOWDOWN_DOMAIN>/` i gestiona l'upgrade WebSocket automàticament.
+  El build fixa `websocket-driver@0.8.3`, `probe-image-size@7.6.0`,
+  `mysql2@3.27.0` i `tar@8.2.4` per corregir dependències vulnerables
+  detectades a l'auditoria.
   `backdoor` i la consola de desenvolupament estan desactivats; la configuració
   conserva la seguretat estàndard del servidor. El perfil addicional
   `showdown-postgres` activa PostgreSQL només per a equips compartits; el rol

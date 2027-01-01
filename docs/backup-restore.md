@@ -8,11 +8,12 @@
 - **Què es copia** (configurable a `/etc/homelab/backup.env`):
   - `/opt/homelab` (Compose, Caddyfile, sites, scripts, `.env` inclòs — el repo
     restic és xifrat).
-  - `/etc/homelab`, `/etc/ssh/sshd_config.d`, `/etc/ufw`, `/etc/fail2ban`,
+  - `/etc/homelab` (inclou `/etc/homelab/pc.env`, fora de Git),
+    `/etc/ssh/sshd_config.d`, `/etc/ufw`, `/etc/fail2ban`,
     `/etc/systemd/system/homelab-*`, `/etc/fstab`.
   - `/srv/homelab` (estat persistent: Caddy data/certs, caddy-local
     data/config, FileBrowser db/config, AdGuard Home `conf`/`work`, Uptime Kuma SQLite,
-    Homepage YAML, estat de CaptionIt, Showdown i configuració de Jellyfin). Els directoris
+    Homepage YAML, estat i logs de Showdown, i configuració de Jellyfin). Els directoris
     de dades crues de MySQL
     (`drawings/mysql`) i PostgreSQL (`captionit/postgres` i
     `showdown/postgres`) s'exclouen perquè la còpia consistent és el dump SQL.
@@ -306,9 +307,11 @@ sudo restic restore latest --target / --include /opt/homelab/.env --include /opt
    ```
 
    Comprova els permisos restaurats: `uptime-kuma` i `homepage` són de
-   `PUID:PGID` (700), `adguard` i `captionit` són de root (700), i `.env` és
-   `root:docker` 640. Si AdGuard no resol, revisa `${STATE_DIR}/adguard/conf/AdGuardHome.yaml`
-   i els upstreams.
+   `PUID:PGID` (700), els logs de Showdown són de `PUID:PGID` (750), el
+   directori PostgreSQL és root (700), `adguard` i `captionit` són de root
+   (700), `.env` és `root:docker` 640 i `pc.env` és `root:root` 600. Si
+   AdGuard no resol, revisa `${STATE_DIR}/adguard/conf/AdGuardHome.yaml` i els
+   upstreams.
 
 7. Comprova DNS/ports al router (80/443) i que els certificats es renoven
    (Caddy els té a `/srv/homelab/caddy/data`).

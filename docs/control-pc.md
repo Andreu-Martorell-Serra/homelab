@@ -23,7 +23,7 @@ adreces privades.
    versionen:
 
    ```text
-   Host pc-control
+   Host pc-lan
        User <USUARI_LIMITAT>
        IdentityFile <RUTA_CLAU_PRIVADA>
        IdentitiesOnly yes
@@ -48,7 +48,7 @@ sudo chmod 600 /etc/homelab/pc.env
 - `PC_HOST`: nom o adreça de LAN del PC; ha de resoldre només a adreces
   privades.
 - `PC_PORT`: port SSH del PC.
-- `PC_SSH_ALIAS`: alias de `~/.ssh/config` per a l'autenticació.
+- `PC_SSH_ALIAS`: alias `pc-lan` de `~/.ssh/config` per a l'autenticació.
 - `PC_RUN_LOG`: ruta absoluta del registre local de les accions.
 
 Cal tenir `python3` a la Pi. `pc-wake` és idempotent: si el port configurat ja

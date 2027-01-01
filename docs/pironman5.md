@@ -154,7 +154,7 @@ visible.
   si n’hi ha més, va rotant.
 - **`clock`:** hora i data en català.
 - **`services`:** monitors publicats a la status page d’Uptime Kuma en marxa
-  sobre el total (p. ex. `16/16`), i quants n’hi ha caiguts, pendents o en
+  sobre el total (p. ex. `18/18`), i quants n’hi ha caiguts, pendents o en
   manteniment.
 - **`mascot`:** el moix animat i reactiu segons l’estat de la màquina. Els
   estats principals, per ordre de prioritat, són: arrencant (primers 75 s),

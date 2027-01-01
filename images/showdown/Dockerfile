@@ -12,6 +12,12 @@ RUN git init \
     && git remote add origin https://github.com/smogon/pokemon-showdown.git \
     && git fetch --depth 1 origin "${SHOWDOWN_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
+    && npm pkg set \
+        'optionalDependencies.probe-image-size=7.6.0' \
+        'dependencies.mysql2=3.27.0' \
+        'overrides.websocket-driver=0.8.3' \
+        'overrides.tar=8.2.4' \
+    && npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
     && npm ci --omit=dev \
     && npm run build \
     && rm -rf .git

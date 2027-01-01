@@ -23,6 +23,7 @@ fi
 
 RESTIC_REPO="${1:-${RESTIC_REPO:-/mnt/backup-sd/restic/homelab}}"
 RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-/etc/homelab/restic-password}"
+PC_ENV_FILE="${PC_ENV_FILE:-/etc/homelab/pc.env}"
 
 command -v restic >/dev/null || { echo "Instal·la restic: sudo apt install -y restic"; exit 1; }
 [[ -f "$RESTIC_PASSWORD_FILE" ]] || { echo "ERROR: falta $RESTIC_PASSWORD_FILE"; exit 1; }
@@ -87,6 +88,15 @@ if [[ -f "$HOMELAB_DIR/.env" ]]; then
     if [[ -d "$STATE_DIR/captionit" ]]; then
         chown -R root:root "$STATE_DIR/captionit" 2>/dev/null || true
         chmod 700 "$STATE_DIR/captionit" "$STATE_DIR/captionit/postgres" 2>/dev/null || true
+    fi
+    install -d -m 750 -o "$PUID" -g "$PGID" \
+        "$STATE_DIR/showdown" "$STATE_DIR/showdown/logs"
+    chown -R "$PUID:$PGID" "$STATE_DIR/showdown/logs"
+    chmod 750 "$STATE_DIR/showdown" "$STATE_DIR/showdown/logs"
+    install -d -m 700 "$STATE_DIR/showdown/postgres"
+    if [[ -f "$PC_ENV_FILE" ]]; then
+        chown root:root "$PC_ENV_FILE"
+        chmod 600 "$PC_ENV_FILE"
     fi
     chown "$PUID:$PGID" "$NAS_DATA_DIR" "$NAS_DATA_DIR/general" "$NAS_DATA_DIR/clients" 2>/dev/null || true
     if [[ -f "$HOMELAB_DIR/.env" ]] && getent group docker >/dev/null 2>&1; then

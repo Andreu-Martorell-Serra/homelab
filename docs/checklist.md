@@ -42,7 +42,7 @@ d'usuari, dominis o informació del NAS.
 - [ ] Si Pokémon Showdown està activat, el subdomini configurat resol a Caddy,
       WebSockets funcionen i el perfil PostgreSQL s'activa només si es volen
       equips compartits.
-- [ ] Uptime Kuma té actius i en verd els 16 monitors de
+- [ ] Uptime Kuma té actius i en verd els 18 monitors de
       [monitoratge.md](monitoratge.md), inclosos Homepage, Uptime Kuma,
       `caddy-local` i la ruta pública `/music/`.
 
@@ -66,6 +66,9 @@ d'usuari, dominis o informació del NAS.
 - [ ] La còpia offsite usa un host configurat explícitament i credencials fora
       del repositori.
 - [ ] S'ha provat una restauració de fitxers i de cada base de dades.
+- [ ] La restauració conserva `/etc/homelab/pc.env` com a `root:root` 600 i
+      els logs de Showdown com a `PUID:PGID`; PostgreSQL es recupera des del
+      dump només si s'activen els equips compartits.
 - [ ] La contrasenya de restic existeix en una còpia segura fora del host.
 - [ ] Els marcadors `/var/lib/homelab/backup-status.json` i
       `/var/lib/homelab/offsite-status.json` reflecteixen l'última còpia.
@@ -87,7 +90,7 @@ d'usuari, dominis o informació del NAS.
       `/run/homelab/docker-status.json`, `/run/homelab/monitor-status.json` i
       `/run/homelab/mascot-status.json` són frescos.
 - [ ] La pàgina `services` mostra el total de monitors d'Uptime Kuma
-      (`16/16` amb tots els monitors en verd), no el total de contenidors.
+      (`18/18` amb tots els monitors en verd), no el total de contenidors.
 - [ ] Després d'actualitzar el paquet `pironman5`, s'han tornat a executar els
       scripts `apply-pironman-oled-*.sh`.
 - [ ] Si s'ha fet servir la comprovació post-arrencada,
