@@ -10,6 +10,9 @@ d'usuari, dominis o informació del NAS.
 - [ ] `docker compose ps` mostra els serveis previstos `Up` i healthy quan hi
       ha healthcheck.
 - [ ] `sudo bash scripts/healthcheck.sh` no reporta cap `FAIL`.
+- [ ] Després d'aplicar `scripts/apply-host-tuning.sh`, l'estat actiu de zram
+      (algorisme i mida), swap, `sysctl`, journald i `fstrim.timer` coincideix
+      amb la configuració prevista.
 - [ ] Després d'un reinici, els serveis i els timers necessaris tornen a estar
       actius.
 - [ ] Revisa `docker compose logs --since 1h` i els logs de systemd per detectar
