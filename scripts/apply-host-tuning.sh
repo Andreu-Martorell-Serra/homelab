@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Optimitzacions d'host a la Raspberry Pi (idempotent):
-#   - zram via zram-tools: 25% de la RAM (~2 GB amb 8 GB), lz4, prioritat 100
+#   - zram: 25% de la RAM (~2 GB amb 8 GB), zstd, prioritat 100
 #   - swapfile de 4 GB al NVMe (/swapfile), prioritat 10 (MAI a la microSD)
 #   - sysctl: vm.swappiness=10, vm.vfs_cache_pressure=50
 #   - journald: límit de 500 MB
@@ -18,7 +18,7 @@ if [[ ${EUID} -ne 0 ]]; then
 fi
 
 ZRAM_PERCENT="${ZRAM_PERCENT:-25}"
-ZRAM_ALGO="${ZRAM_ALGO:-lz4}"
+ZRAM_ALGO="${ZRAM_ALGO:-zstd}"
 ZRAM_PRIORITY="${ZRAM_PRIORITY:-100}"
 SWAP_SIZE_GB="${SWAP_SIZE_GB:-4}"
 SWAP_FILE="${SWAP_FILE:-/swapfile}"
@@ -37,37 +37,41 @@ if [[ "$SWAP_FILE" != /* ]]; then
 fi
 
 # -----------------------------------------------------------------------------
-# 1) zram (compressed RAM swap) amb zram-tools
+# 1) zram (compressed RAM swap)
 # -----------------------------------------------------------------------------
-if ! dpkg -s zram-tools >/dev/null 2>&1; then
-    echo "Instal·lant zram-tools..."
-    apt-get update -qq
-    apt-get install -y -qq zram-tools
-fi
-
-printf -v ZRAM_CONTENT '# homelab-tuning: generat per scripts/apply-host-tuning.sh\nALGO=%s\nPERCENT=%s\nPRIORITY=%s\n' \
-    "$ZRAM_ALGO" "$ZRAM_PERCENT" "$ZRAM_PRIORITY"
-ZRAM_CHANGED=0
-if [[ ! -f "$ZRAM_CONFIG" ]] || [[ "$(cat "$ZRAM_CONFIG" 2>/dev/null || true)" != "${ZRAM_CONTENT%$'\n'}" ]]; then
-    if [[ -f "$ZRAM_CONFIG" ]] && ! grep -q '^# homelab-tuning' "$ZRAM_CONFIG"; then
-        cp -a "$ZRAM_CONFIG" "${ZRAM_CONFIG}.bak.$(date +%Y%m%d%H%M%S)"
+if systemctl is-active --quiet systemd-zram-setup@zram0.service; then
+    echo "zram0 ja és gestionat per systemd; no el reinicio ni canvio la configuració activa."
+else
+    if ! dpkg -s zram-tools >/dev/null 2>&1; then
+        echo "Instal·lant zram-tools..."
+        apt-get update -qq
+        apt-get install -y -qq zram-tools
     fi
-    printf '%s' "$ZRAM_CONTENT" > "$ZRAM_CONFIG"
-    ZRAM_CHANGED=1
-fi
 
-systemctl daemon-reload
-systemctl enable zramswap.service >/dev/null 2>&1 || true
-if [[ "$ZRAM_CHANGED" -eq 1 ]]; then
-    # Si el servei ja tenia swap actiu, el reinici pot fallar en intentar
-    # alliberar /dev/zram0; en aquest cas es fa swapoff i es reintenta.
-    if ! systemctl restart zramswap.service; then
-        echo "AVÍS: no s'ha pogut reiniciar zramswap; allibero /dev/zram0 i reintent..."
-        swapoff /dev/zram0 2>/dev/null || true
-        systemctl restart zramswap.service
+    printf -v ZRAM_CONTENT '# homelab-tuning: generat per scripts/apply-host-tuning.sh\nALGO=%s\nPERCENT=%s\nPRIORITY=%s\n' \
+        "$ZRAM_ALGO" "$ZRAM_PERCENT" "$ZRAM_PRIORITY"
+    ZRAM_CHANGED=0
+    if [[ ! -f "$ZRAM_CONFIG" ]] || [[ "$(cat "$ZRAM_CONFIG" 2>/dev/null || true)" != "${ZRAM_CONTENT%$'\n'}" ]]; then
+        if [[ -f "$ZRAM_CONFIG" ]] && ! grep -q '^# homelab-tuning' "$ZRAM_CONFIG"; then
+            cp -a "$ZRAM_CONFIG" "${ZRAM_CONFIG}.bak.$(date +%Y%m%d%H%M%S)"
+        fi
+        printf '%s' "$ZRAM_CONTENT" > "$ZRAM_CONFIG"
+        ZRAM_CHANGED=1
     fi
-elif ! systemctl is-active --quiet zramswap.service; then
-    systemctl start zramswap.service
+
+    systemctl daemon-reload
+    systemctl enable zramswap.service >/dev/null 2>&1 || true
+    if [[ "$ZRAM_CHANGED" -eq 1 ]]; then
+        # Si el servei ja tenia swap actiu, el reinici pot fallar en intentar
+        # alliberar /dev/zram0; en aquest cas es fa swapoff i es reintenta.
+        if ! systemctl restart zramswap.service; then
+            echo "AVÍS: no s'ha pogut reiniciar zramswap; allibero /dev/zram0 i reintent..."
+            swapoff /dev/zram0 2>/dev/null || true
+            systemctl restart zramswap.service
+        fi
+    elif ! systemctl is-active --quiet zramswap.service; then
+        systemctl start zramswap.service
+    fi
 fi
 
 # -----------------------------------------------------------------------------

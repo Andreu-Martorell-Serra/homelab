@@ -160,10 +160,11 @@ Layout LVM recomanat (destructiu; vegeu `scripts/00-partition-nvme.sh`):
 - `lv_nas` és muntat amb `noatime`; FileBrowser utilitza UID/GID `1000`
   (`PUID`/`PGID`) per evitar problemes de propietat.
 - `lv_docker` separat evita que imatges/builds omplin el sistema o el NAS.
-- Swap/zram implementat a `scripts/apply-host-tuning.sh`: zram 25 % de la RAM
-  (~2 GB amb 8 GB, `lz4`, prioritat 100) + swapfile de 4 GB al NVMe
+- Swap/zram documentat a `scripts/apply-host-tuning.sh`: zram 25 % de la RAM
+  (~2 GB amb 8 GB, `zstd`, prioritat 100) + swapfile de 4 GB al NVMe
   (`/swapfile`, prioritat 10); `vm.swappiness=10` i `vm.vfs_cache_pressure=50`.
-  Mai swap a la microSD.
+  Si systemd ja gestiona `zram0`, l'script el deixa intacte; altrament utilitza
+  `zram-tools`. Mai swap a la microSD.
 
 ### MicroSD 128 GB (uns 119 GiB visibles)
 
