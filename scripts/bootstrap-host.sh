@@ -27,6 +27,8 @@ STATE_DIR="${STATE_DIR:-/srv/homelab}"
 NAS_DATA_DIR="${NAS_DATA_DIR:-/srv/nas}"
 CADDY_LOG_DIR="${CADDY_LOG_DIR:-/var/log/caddy}"
 PC_ENV_FILE="${PC_ENV_FILE:-/etc/homelab/pc.env}"
+PC_COMMAND_PATH="/usr/local/libexec/homelab-pc-command"
+PC_COMPLETION_PATH="/etc/profile.d/homelab-pc-completion.sh"
 PUID="${PUID:-1000}"
 PGID="${PGID:-1000}"
 
@@ -88,6 +90,22 @@ if [[ ! -f "$PC_ENV_FILE" ]]; then
     install -m 600 "$HOMELAB_DIR/scripts/pc.env.example" "$PC_ENV_FILE"
 fi
 
+install -d -m 755 /usr/local/libexec /usr/local/bin /etc/profile.d
+install -m 755 "$HOMELAB_DIR/scripts/pc-command" "$PC_COMMAND_PATH"
+for command_name in pc-on pc-off pc-reboot pc-status pc-ssh pc-connect pc-setup pc-help; do
+    command_path="/usr/local/bin/$command_name"
+    if [[ -e "$command_path" && ! -L "$command_path" ]]; then
+        echo "ERROR: ja existeix una ordre no gestionada a $command_path" >&2
+        exit 1
+    fi
+    if [[ -L "$command_path" && "$(readlink "$command_path")" != "$PC_COMMAND_PATH" ]]; then
+        echo "ERROR: ja existeix un enllaç no gestionat a $command_path" >&2
+        exit 1
+    fi
+    ln -sfn "$PC_COMMAND_PATH" "$command_path"
+done
+install -m 644 "$HOMELAB_DIR/scripts/pc-completion" "$PC_COMPLETION_PATH"
+
 # AdGuard Home: el contenidor corre com a root; conf i work 700 (AdGuard
 # comprova permisos i vol 0700 al directori de treball).
 install -d -m 700 "$STATE_DIR/adguard" "$STATE_DIR/adguard/conf" "$STATE_DIR/adguard/work"
@@ -134,6 +152,6 @@ chmod 700 /var/backups/homelab /var/backups/homelab/dumps
 # Permisos d'execució dels scripts (systemd ExecStart requereix +x)
 if [[ -d "$HOMELAB_DIR/scripts" ]]; then
     chmod 0755 "$HOMELAB_DIR"/scripts/*.sh 2>/dev/null || true
-    chmod 0755 "$HOMELAB_DIR/scripts/pc-wake" "$HOMELAB_DIR/scripts/pc-run"
+    chmod 0755 "$HOMELAB_DIR/scripts/pc-wake" "$HOMELAB_DIR/scripts/pc-run" "$HOMELAB_DIR/scripts/pc-command"
 fi
 echo "Bootstrap completat."

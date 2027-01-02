@@ -1,0 +1,1 @@
+complete -o bashdefault -W 'pc-on pc-off pc-reboot pc-status pc-ssh pc-connect pc-setup pc-help' -I

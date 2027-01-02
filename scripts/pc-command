@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="/opt/homelab/scripts"
+command_name="${0##*/}"
+
+case "$command_name" in
+    pc-on)
+        exec sudo "$script_dir/pc-wake"
+        ;;
+    pc-off)
+        exec sudo "$script_dir/pc-run" shutdown
+        ;;
+    pc-reboot)
+        exec sudo "$script_dir/pc-run" reboot
+        ;;
+    pc-status|pc-ssh)
+        exec sudo "$script_dir/pc-run" status
+        ;;
+    pc-connect)
+        exec sudo "$script_dir/pc-run" connect
+        ;;
+    pc-setup)
+        exec sudo "$script_dir/pc-run" setup
+        ;;
+    pc-help)
+        printf '%s\n' \
+            'pc-on      Desperta el PC amb Wake-on-LAN' \
+            "pc-off     Programa l'apagada del PC" \
+            'pc-reboot  Programa el reinici del PC' \
+            "pc-status  Mostra l'estat del PC" \
+            'pc-ssh     Comprova la connexió SSH amb una acció permesa' \
+            'pc-connect Connecta per SSH només si el PC ja està en marxa' \
+            'pc-setup   Desperta el PC i obre una sessió SSH interactiva' \
+            'pc-help    Mostra aquesta ajuda'
+        ;;
+    *)
+        printf 'ERROR: ordre no permesa: %s\n' "$command_name" >&2
+        exit 2
+        ;;
+esac

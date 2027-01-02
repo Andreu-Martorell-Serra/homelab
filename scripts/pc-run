@@ -9,7 +9,7 @@ if [[ $# -eq 1 ]]; then
 elif [[ $# -eq 2 && "$1" == "exec" ]]; then
     action="exec:$2"
 else
-    printf 'Ús: pc-run {status|backup-status|wake-only|shutdown|sleep|resume|exec <allowlisted-action>}\n' >&2
+    printf 'Ús: pc-run {status|backup-status|wake-only|shutdown|reboot|sleep|resume|connect|setup|exec <allowlisted-action>}\n' >&2
     exit 2
 fi
 
@@ -35,8 +35,13 @@ case "$action" in
     shutdown)
         remote_command="shutdown.exe /s /t 60 /c 'Shutdown requested through homelab'"
         ;;
+    reboot)
+        remote_command="shutdown.exe /r /t 60 /c 'Restart requested through homelab'"
+        ;;
     sleep)
         remote_command="rundll32.exe powrprof.dll,SetSuspendState 0,1,0"
+        ;;
+    connect|setup)
         ;;
     *)
         printf 'ERROR: acció no permesa: %s\n' "$action" >&2
@@ -48,22 +53,34 @@ pc_load_environment
 pc_validate_environment
 pc_log "Acció sol·licitada: $action"
 if [[ "$action" != "wake-only" && "$action" != "resume" ]]; then
-    "$SCRIPT_DIR/pc-wake"
+    if [[ "$action" == "setup" ]]; then
+        "$SCRIPT_DIR/pc-wake"
+    elif ! pc_is_reachable; then
+        pc_log "ERROR: el PC no està en marxa a PC_HOST:PC_PORT; fes servir pc-setup per encendre'l i connectar"
+        exit 1
+    fi
     if ! pc_host_is_private; then
         pc_log "ERROR: PC_HOST no resol exclusivament a adreces privades"
         exit 1
     fi
-    if ssh \
-        -o HostName="$PC_HOST" \
-        -o ProxyCommand=none \
-        -o ProxyJump=none \
-        -o PermitLocalCommand=no \
-        -o ClearAllForwardings=yes \
-        -o BatchMode=yes \
-        -o ConnectTimeout=15 \
-        -o StrictHostKeyChecking=yes \
-        -p "$PC_PORT" \
-        "$PC_SSH_ALIAS" \
+    ssh_options=(
+        -o HostName="$PC_HOST"
+        -o ProxyCommand=none
+        -o ProxyJump=none
+        -o PermitLocalCommand=no
+        -o ClearAllForwardings=yes
+        -o BatchMode=yes
+        -o PreferredAuthentications=publickey
+        -o ConnectTimeout=15
+        -o StrictHostKeyChecking=yes
+        -p "$PC_PORT"
+        "$PC_SSH_ALIAS"
+    )
+    if [[ "$action" == "connect" || "$action" == "setup" ]]; then
+        pc_log "Iniciant sessió SSH interactiva amb el PC"
+        exec ssh "${ssh_options[@]}"
+    fi
+    if ssh "${ssh_options[@]}" \
         "powershell.exe -NoProfile -NonInteractive -Command \"$remote_command\""; then
         pc_log "Acció completada: $action"
     else

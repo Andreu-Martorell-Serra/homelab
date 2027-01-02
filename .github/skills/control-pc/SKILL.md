@@ -11,6 +11,12 @@ construeixis ni passis ordres de shell o PowerShell.
 
 Ordres disponibles:
 
+- `ssh homelab 'pc-on'`
+- `ssh homelab 'pc-off'`
+- `ssh homelab 'pc-reboot'`
+- `ssh homelab 'pc-status'`
+- `ssh homelab 'pc-ssh'`
+- `ssh homelab 'pc-help'`
 - `sudo /opt/homelab/scripts/pc-wake`
 - `sudo /opt/homelab/scripts/pc-run status`
 - `sudo /opt/homelab/scripts/pc-run backup-status`
@@ -21,9 +27,16 @@ Ordres disponibles:
 - `sudo /opt/homelab/scripts/pc-run exec os-version`
 - `sudo /opt/homelab/scripts/pc-run sleep`
 - `sudo /opt/homelab/scripts/pc-run shutdown`
+- `sudo /opt/homelab/scripts/pc-run reboot`
 
-Executa `sleep` o `shutdown` només quan l'usuari ho demani explícitament i
-confirma abans si el context no deixa clar que vol apagar o suspendre el PC.
+`pc-ssh` és només una comprovació `status`; no obre una shell. Les ordres
+`pc-connect` (només si el PC ja està en marxa) i `pc-setup` (desperta el PC i
+connecta), o les accions equivalents `pc-run connect` i `pc-run setup`, obren
+una sessió interactiva al PC i són només per a ús directe de l'usuari des de la
+Pi; no les invoquis des d'aquesta skill.
+Executa `sleep`, `shutdown`, `reboot`, `pc-off` o `pc-reboot` només quan
+l'usuari ho demani explícitament i confirma abans si el context no deixa clar
+que vol apagar, reiniciar o suspendre el PC.
 `pc-run` valida cada acció contra una allowlist fixa; no hi afegeixis cap
 paràmetre arbitrari ni provis d'evitar-la.
 
