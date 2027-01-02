@@ -15,7 +15,8 @@
 # redirigeix a HTTPS.
 
 {
-	auto_https off
+	auto_https disable_redirects
+	skip_install_trust
 	admin localhost:2019
 
 	servers {

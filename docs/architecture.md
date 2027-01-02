@@ -83,7 +83,7 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
   automàticament.
 - Renovació i altes: `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`
   (l'admin API local de Caddy no està publicat fora del contenidor).
-- `caddy-local` té `auto_https off`; els llocs LAN declaren `tls internal`
+- `caddy-local` té `auto_https disable_redirects`; els llocs LAN declaren `tls internal`
   explícitament. HTTP a `LAN_IP:8080` redirigeix a HTTPS a `LAN_IP:8443`.
   La CA arrel pública s'ha d'instal·lar com a confiança als clients LAN; no
   necessita ACME ni ports públics.
