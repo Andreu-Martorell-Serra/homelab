@@ -53,9 +53,9 @@ services:
       start_period: 20s
 
   # Caddy local: panells només LAN i interfície web completa de Jellyfin.
-  # CaptionIt només hi té una redirecció a la ruta pública HTTPS. Escolta
-  # exclusivament a LAN_IP:8080 (HTTP, sense ACME ni egress) i no comparteix
-  # cap ruta amb el domini públic. Vegeu proxy/Caddyfile.local.
+  # CaptionIt només hi té una redirecció a la ruta pública HTTPS. HTTP a
+  # LAN_IP:8080 redirigeix a HTTPS a LAN_IP:8443 amb la CA interna de Caddy.
+  # No comparteix cap ruta amb el domini públic. Vegeu proxy/Caddyfile.local.
   caddy-local:
     build: *caddy-build
     image: homelab/caddy:local
@@ -71,6 +71,7 @@ services:
         max-file: "3"
     ports:
       - "${LAN_IP:?Set LAN_IP in .env}:8080:8080"
+      - "${LAN_IP:?Set LAN_IP in .env}:8443:8443"
     networks:
       - edge
       - lan_publish

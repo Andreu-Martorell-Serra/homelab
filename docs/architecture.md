@@ -19,13 +19,13 @@ Client (navegador) ──HTTPS──► Router :443 ──► Caddy públic (con
                                               ├─ /cliente…  → fitxers .caddy de clients
                                               └─ resta      → 404
 
-Client LAN ──HTTP──► LAN_IP:8080 ──► caddy-local (només LAN, sense ACME)
-                                     ├─ adguard.homelab   → adguard:3000
-                                     ├─ uptime.homelab    → uptime-kuma:3001 (basic_auth)
-                                     ├─ home.homelab      → homepage:3000 (basic_auth)
-                                     ├─ jellyfin.homelab  → jellyfin:8096 (admin només LAN)
-                                     ├─ captionit.homelab → redir 308 a https://DOMAIN/captionit/
-                                     └─ qualsevol altre Host → 404
+Client LAN ──HTTP──► LAN_IP:8080 ──308──► HTTPS LAN_IP:8443 ──► caddy-local (CA interna)
+                                                               ├─ adguard.homelab   → adguard:3000
+                                                               ├─ uptime.homelab    → uptime-kuma:3001 (basic_auth)
+                                                               ├─ home.homelab      → homepage:3000 (basic_auth)
+                                                               ├─ jellyfin.homelab  → jellyfin:8096 (admin només LAN)
+                                                               ├─ barcodes.homelab  → barcodes:8080
+                                                               └─ captionit.homelab → redir 308 a https://DOMAIN/captionit/
 
 Client (DNS, només LAN) ──► AdGuard :53 (LAN_IP) ──► upstream DNS (dns_egress)
 Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas (NVMe)
@@ -54,7 +54,8 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
    obert i DNS apuntant a la IP pública).
 3. **Panells només LAN**: AdGuard Home, Uptime Kuma i Homepage no tenen cap
    ruta al Caddy públic. Els serveix `caddy-local` (`proxy/Caddyfile.local`)
-   escoltant només `${LAN_IP}:8080` en HTTP pla, sense ACME ni sortida a
+   enllaçat només a `${LAN_IP}:8080` (redirecció HTTP) i `${LAN_IP}:8443`
+   (HTTPS amb CA interna de Caddy), sense ACME ni sortida a
    Internet. Els noms locals (`adguard.homelab`, `uptime.homelab`,
    `home.homelab`, `jellyfin.homelab`, `captionit.homelab`) s'han de resoldre
    a `LAN_IP` a la xarxa local (reescriptura DNS a AdGuard Home; no editis
@@ -82,8 +83,10 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
   automàticament.
 - Renovació i altes: `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`
   (l'admin API local de Caddy no està publicat fora del contenidor).
-- `caddy-local` té `auto_https off` i escolta només HTTP a `LAN_IP:8080`: no
-  obté certificats ni necessita ports públics.
+- `caddy-local` té `auto_https off`; els llocs LAN declaren `tls internal`
+  explícitament. HTTP a `LAN_IP:8080` redirigeix a HTTPS a `LAN_IP:8443`.
+  La CA arrel pública s'ha d'instal·lar com a confiança als clients LAN; no
+  necessita ACME ni ports públics.
 - Si més endavant necessites wildcard o un domini amb DNS que no pugui rebre
   HTTP-01, caldrà una imatge de Caddy amb el mòdul DNS del proveïdor (DNS-01).
   La base actual no ho requereix.
@@ -118,7 +121,7 @@ Client (HTTPS) ──► Caddy públic ──► FileBrowser ──► /srv/nas 
 Regles d'or:
 
 - Cap servei de projecte no publica `ports:` a l'host. Només el Caddy públic
-  (80/443), `caddy-local` (`8080/tcp` enllaçat a `${LAN_IP}`) i AdGuard
+  (80/443), `caddy-local` (`8080/8443 tcp` enllaçats a `${LAN_IP}`) i AdGuard
   (`53/tcp` i `53/udp` enllaçats a `${LAN_IP}`, mai el 3000).
 - Cap base de dades no es connecta a `edge` (MySQL de DRAWINGS, PostgreSQL de
   CaptionIt).
@@ -132,10 +135,10 @@ Regles d'or:
 
 > **Caveat UFW + Docker**: Docker afegeix regles DNAT/iptables pròpies que
 > poden ignorar UFW per als ports publicats amb `ports:`. Per això els únics
-> ports publicats són el Caddy públic (80/443), `caddy-local` (8080 a
+> ports publicats són el Caddy públic (80/443), `caddy-local` (8080/8443 a
 > `${LAN_IP}`) i AdGuard (53 a `${LAN_IP}`). A més,
 > `scripts/apply-docker-user.sh` crea la cadena `HOMELAB-DOCKER-USER` dins
-> `DOCKER-USER` (permet `RELATED,ESTABLISHED` i `LAN_CIDR` → 53 tcp/udp i 8080
+> `DOCKER-USER` (permet `RELATED,ESTABLISHED` i `LAN_CIDR` → 53 tcp/udp i 8080/8443
 > tcp per `LAN_IFACE`, i descarta la resta cap a aquests ports) i
 > `systemd/homelab-firewall.service` la reaplica a cada arrencada després de
 > Docker. Vegeu `security/ufw/README.md`.
@@ -245,8 +248,9 @@ que l'aplicació envia al navegador:
 
 AdGuard Home, Uptime Kuma, Homepage i la interfície administrativa completa de
 Jellyfin es serveixen per `caddy-local` (`proxy/Caddyfile.local`, contenidor
-`homelab-caddy-local`, imatge `homelab/caddy:local`, port `${LAN_IP}:8080`
-enllaçat només a LAN). CaptionIt hi té només una redirecció a HTTPS. El Caddy
+`homelab-caddy-local`, imatge `homelab/caddy:local`, ports `${LAN_IP}:8080`
+(redirecció) i `${LAN_IP}:8443` (HTTPS) enllaçats només a LAN). CaptionIt hi
+té només una redirecció a HTTPS. El Caddy
 públic importa fitxers de lloc de `proxy/sites/` i només publica els serveis
 documentats.
 
@@ -254,14 +258,14 @@ documentats.
   `monitoring`): mode bridge a `edge` + `dns_egress`; publica només
   `53/tcp` i `53/udp` a `${LAN_IP}` (el 3000 no es publica mai). Estat a
   `${STATE_DIR}/adguard/conf` (`AdGuardHome.yaml`) i `work` (700). Panell a
-  `http://adguard.homelab:8080` (només LAN, login propi d'AdGuard). UFW obre 53
+  `https://adguard.homelab:8443` (només LAN, login propi d'AdGuard). UFW obre 53
   només a `LAN_CIDR` i la cadena `DOCKER-USER` (`scripts/apply-docker-user.sh`)
   impedeix que Docker se salti UFW. No s'ha de configurar mai el port forwarding
   de 53 al router.
 - **Uptime Kuma** (`homelab-uptime-kuma`, `compose/monitoring.yml`): SQLite a
   `${STATE_DIR}/uptime-kuma` (NVMe local), `read_only`, xarxes `edge` +
   `monitoring`, `NODE_OPTIONS=--max-old-space-size=160`. `caddy-local` el
-  publica a `http://uptime.homelab:8080` amb `basic_auth`. `backup.sh` l'atura
+  publica a `https://uptime.homelab:8443` amb `basic_auth`. `backup.sh` l'atura
   breument (`STOP_UPTIME_KUMA_FOR_BACKUP=1`) per copiar SQLite de forma
   consistent. Configura els monitors, canals d'alerta i status pages a la UI
   amb credencials desades només a la configuració local; no documentis comptes,
@@ -273,25 +277,25 @@ documentats.
   panells/DNS; els detalls són a [acces-remot.md](acces-remot.md).
 - **Homepage** (`homelab-homepage`, `compose/monitoring.yml`):
   `HOMEPAGE_ALLOWED_HOSTS` obligatori
-  (`home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);
+  (`home.homelab:8080,home.homelab:8443,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1`);
   YAML versionats a `homepage/config/` (es copien a
   `${STATE_DIR}/homepage/config` al bootstrap) i sense secrets: fan servir
   `{{HOMEPAGE_VAR_*}}` (`HOMEPAGE_VAR_DOMAIN` per als enllaços públics
   `/files/`, `/barcodes/`, `/drawings/`, `/captionit/` i `/music/`;
   `HOMEPAGE_VAR_SHOWDOWN_DOMAIN` per al subdomini públic; i els hostnames
-  `*.homelab:8080` per
+  `*.homelab:8443` per
   als panells locals; credencials passades per `.env`). Veu l'estat dels
   contenidors amb `docker-socket-proxy`
   (`ghcr.io/tecnativa/docker-socket-proxy:3.4`, xarxa interna `socket_proxy`,
   socket muntat només a ell en `:ro`, només `CONTAINERS/NETWORKS/INFO/VERSION/PING`).
-  `caddy-local` el publica a `http://home.homelab:8080` amb `basic_auth`.
+  `caddy-local` el publica a `https://home.homelab:8443` amb `basic_auth`.
 - **Jellyfin** (`homelab-jellyfin`, `compose/apps/jellyfin.yml`, perfil `music`):
   imatge oficial multi-arquitectura fixada a una versió; sense ports publicats,
   només a `edge`. `/config` i `/cache` són estat separat; la biblioteca host
   `JELLYFIN_MUSIC_DIR` es munta a `/media/music:ro`. Caddy públic publica
   `/music/`, limita l'endpoint d'autenticació i bloqueja endpoints
   d'administració des d'IPs no locals. `caddy-local` ofereix la interfície
-  completa a `jellyfin.homelab:8080`; l'admin no s'ha d'utilitzar des de
+  completa a `jellyfin.homelab:8443`; l'admin no s'ha d'utilitzar des de
   l'accés públic. Homepage apunta al nom local i Uptime Kuma comprova
   `http://jellyfin:8096/health`. La biblioteca es configura com a Music; els
   usuaris normals no tenen permisos d'administració ni d'escriptura/esborrat.

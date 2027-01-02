@@ -27,7 +27,7 @@ credencials.
 
 Jellyfin és opcional i no s'inicia per defecte. La biblioteca de música es
 munta en només lectura; el Caddy públic la publica sota `/music/` i el Caddy
-local ofereix la interfície web completa a `jellyfin.homelab:8080`; la UI web
+local ofereix la interfície web completa a `jellyfin.homelab:8443`; la UI web
 pública queda bloquejada i l'accés remot és per a clients com Finamp. Consulta
 [docs/music-self-hosted.md](docs/music-self-hosted.md) i marca el checklist
 només després de validar-ho a la Pi i als clients reals.

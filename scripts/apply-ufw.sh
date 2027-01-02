@@ -65,14 +65,15 @@ ufw allow 443/udp comment 'Caddy HTTP/3'
 ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 53 proto tcp comment 'AdGuard DNS LAN TCP'
 ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 53 proto udp comment 'AdGuard DNS LAN UDP'
 
-# Panells d'administració només LAN (caddy-local a LAN_IP:8080). Igual que amb
-# el 53, la defensa efectiva és la cadena DOCKER-USER d'apply-docker-user.sh.
+# Panells d'administració només LAN (caddy-local a LAN_IP:8080/8443). Igual que
+# amb el 53, la defensa efectiva és la cadena DOCKER-USER d'apply-docker-user.sh.
 ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 8080 proto tcp comment 'Panells locals LAN'
+ufw allow in on "$LAN_IFACE" from "$LAN_CIDR" to any port 8443 proto tcp comment 'Panells locals HTTPS LAN'
 
 ufw --force enable
 ufw status verbose
 
-# Regla DOCKER-USER: 53/tcp, 53/udp i 8080/tcp només per a LAN_CIDR.
+# Regla DOCKER-USER: 53/tcp, 53/udp i panells 8080/8443 només per a LAN_CIDR.
 if [[ -f "$SCRIPT_DIR/apply-docker-user.sh" ]]; then
     if command -v iptables >/dev/null 2>&1 && iptables -nL DOCKER-USER >/dev/null 2>&1; then
         bash "$SCRIPT_DIR/apply-docker-user.sh"

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Regles DOCKER-USER per limitar els ports publicats amb `ports:` de Docker.
 # Actualment: AdGuard publica 53/tcp i 53/udp a LAN_IP i caddy-local
-# publica 8080/tcp (panells nomes LAN) a LAN_IP; Docker pot saltar-se UFW
-# (FORWARD). Aquesta cadena nomes permet 53 i 8080 des de LAN_CIDR per
+# publica 8080/tcp i 8443/tcp (panells nomes LAN) a LAN_IP; Docker pot saltar-se UFW
+# (FORWARD). Aquesta cadena nomes permet 53, 8080 i 8443 des de LAN_CIDR per
 # LAN_IFACE i descarta la resta de transit entrant cap a aquests ports.
 # També s'executa a l'arrencada amb systemd/homelab-firewall.service.
 # Ús: sudo bash /opt/homelab/scripts/apply-docker-user.sh
@@ -41,7 +41,7 @@ if ! ip link show "$LAN_IFACE" >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Aplicant DOCKER-USER: 53/tcp, 53/udp i 8080/tcp només des de $LAN_CIDR per $LAN_IFACE"
+echo "Aplicant DOCKER-USER: DNS 53/tcp,udp i panells 8080,8443/tcp només des de $LAN_CIDR per $LAN_IFACE"
 
 CHAIN="HOMELAB-DOCKER-USER"
 iptables -N "$CHAIN" 2>/dev/null || true
@@ -54,6 +54,8 @@ iptables -A "$CHAIN" -i "$LAN_IFACE" -p udp --dport 53 -j DROP
 iptables -A "$CHAIN" -i "$LAN_IFACE" -p tcp --dport 53 -j DROP
 iptables -A "$CHAIN" -i "$LAN_IFACE" -s "$LAN_CIDR" -p tcp --dport 8080 -j RETURN
 iptables -A "$CHAIN" -i "$LAN_IFACE" -p tcp --dport 8080 -j DROP
+iptables -A "$CHAIN" -i "$LAN_IFACE" -s "$LAN_CIDR" -p tcp --dport 8443 -j RETURN
+iptables -A "$CHAIN" -i "$LAN_IFACE" -p tcp --dport 8443 -j DROP
 iptables -A "$CHAIN" -j RETURN
 
 if ! iptables -C DOCKER-USER -j "$CHAIN" 2>/dev/null; then

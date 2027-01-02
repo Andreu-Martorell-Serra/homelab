@@ -13,16 +13,16 @@ documentació; substitueix-les pels valors de la teva LAN.
 | **DRAWINGS** | Spring Boot + Thymeleaf + MySQL 8.4 + Flyway | Aplicació amb autenticació per sessió, permisos de lectura/escriptura, versions amb control optimista de concurrència, SSE amb heartbeat i sincronització familiar de versions, gestos multitouch i i18n CA/EN | `drawings-app` + `drawings-mysql` a `compose/apps/drawings.yml`, xarxa interna `drawings_backend`; `SESSION_COOKIE_SECURE=true`. Imatge pròpia `images/drawings/Dockerfile` adapta les rutes JS i l'historial del navegador al prefix públic `/drawings`; Caddy hi afegeix `X-Forwarded-Prefix: /drawings`. Públic a `https://<DOMAIN>/drawings/`. |
 | **CaptionIt** | PostgreSQL 17 + backend Java 25/Spring Boot 4.2.1 + Vite | Backend propi (Opció B) amb cookie HttpOnly, API `/captionit/api`, SSE per sala, RLS i rol `captionit_app` | Adaptat a `compose/apps/captionit.yml`: `captionit-db` només a `captionit_backend`; `captionit-api` (build de `backend/`) i `captionit-web` (build Vite multi-pàgina) a `edge`; Caddy públic serveix `/captionit/` (web) i `/captionit/api/*` (API/SSE amb `flush_interval -1`). `caddy-local` només redirigeix `captionit.homelab:8080` a la URL pública HTTPS. Sense PostgREST, SSE Node, `anon`/`authenticator`, JWT, pgAdmin ni Swagger. Públic a `https://<DOMAIN>/captionit/`. |
 | **Pokémon Showdown** | Node.js 22.24 + PostgreSQL 17 opcional | Servidor oficial fixat a una revisió immutable; base de dades nativa opcional per als equips compartits | `compose/apps/showdown.yml` (perfil `showdown`) i `images/showdown/Dockerfile`; només `edge` + `showdown_backend`, sense port host. Caddy publica `https://<SHOWDOWN_DOMAIN>/` amb WebSockets; `showdown-postgres` habilita PostgreSQL intern. |
-| **AdGuard Home** | DNS + bloqueig (servei nou) | Imatge `adguard/adguardhome:v1.0.2` | `compose/adguard.yml` (perfil `monitoring`): bridge `edge`+`dns_egress`, 53 tcp/udp només a `LAN_IP`, panell només LAN via `caddy-local` (`http://adguard.homelab:8080`). No es publica a Internet. |
-| **Uptime Kuma** | Monitoratge (servei nou) | Imatge `louislam/uptime-kuma:2.5.13` | `compose/monitoring.yml` (perfil `monitoring`): SQLite a `${STATE_DIR}/uptime-kuma`, `edge`+`monitoring`, `caddy-local` amb `basic_auth` (`http://uptime.homelab:8080`). Només LAN. |
-| **Homepage** | Panell d'inici (servei nou) | Imatge `ghcr.io/gethomepage/homepage:v2.10.0` | `compose/monitoring.yml` + `homepage/config/*.yaml` + `docker-socket-proxy` 3.4; `caddy-local` amb `basic_auth` (`http://home.homelab:8080`). Només LAN; els enllaços públics surten de `HOMEPAGE_VAR_DOMAIN` (`DOMAIN`). |
+| **AdGuard Home** | DNS + bloqueig (servei nou) | Imatge `adguard/adguardhome:v1.0.2` | `compose/adguard.yml` (perfil `monitoring`): bridge `edge`+`dns_egress`, 53 tcp/udp només a `LAN_IP`, panell només LAN via `caddy-local` (`https://adguard.homelab:8443`, CA interna). No es publica a Internet. |
+| **Uptime Kuma** | Monitoratge (servei nou) | Imatge `louislam/uptime-kuma:2.5.13` | `compose/monitoring.yml` (perfil `monitoring`): SQLite a `${STATE_DIR}/uptime-kuma`, `edge`+`monitoring`, `caddy-local` amb `basic_auth` (`https://uptime.homelab:8443`, CA interna). Només LAN. |
+| **Homepage** | Panell d'inici (servei nou) | Imatge `ghcr.io/gethomepage/homepage:v2.10.0` | `compose/monitoring.yml` + `homepage/config/*.yaml` + `docker-socket-proxy` 3.4; `caddy-local` amb `basic_auth` (`https://home.homelab:8443`, CA interna). Només LAN; els enllaços públics surten de `HOMEPAGE_VAR_DOMAIN` (`DOMAIN`). |
 
 ## Domini/ports per defecte proposats
 
 Defineix `DOMAIN` i, si actives Showdown, `SHOWDOWN_DOMAIN` amb el teu proveïdor
 DNS. Els serveis públics pengen de rutes sota el domini principal o del
 subdomini de Showdown; la resta són noms només LAN servits per `caddy-local` a
-`LAN_IP:8080`.
+`LAN_IP:8080` (redirecció HTTP) i `LAN_IP:8443` (HTTPS amb CA interna).
 
 | Servei | URL / hostname | Upstream intern | Exposició |
 | --- | --- | --- | --- |
@@ -31,14 +31,14 @@ subdomini de Showdown; la resta són noms només LAN servits per `caddy-local` a
 | FileBrowser | `https://<DOMAIN>/files/` | `filebrowser:8080` (baseURL `/files`) | només via Caddy públic |
 | CaptionIt | `https://<DOMAIN>/captionit/` | `captionit-web:80` / `captionit-api:8080` (prefix `/captionit`) | només via Caddy públic; `captionit.homelab:8080` redirigeix a HTTPS |
 | Pokémon Showdown | `https://<SHOWDOWN_DOMAIN>/` | `showdown:8000` | perfil opcional, només via Caddy públic; WebSockets automàtics |
-| Homepage | `http://home.homelab:8080` | `homepage:3000` | només LAN (`caddy-local`, `basic_auth`) |
-| Uptime Kuma | `http://uptime.homelab:8080` | `uptime-kuma:3001` | només LAN (`caddy-local`, `basic_auth`) |
-| AdGuard Home | `http://adguard.homelab:8080` | `adguard:3000` | només LAN (`caddy-local`, login propi) |
+| Homepage | `https://home.homelab:8443` | `homepage:3000` | només LAN (`caddy-local`, `basic_auth`, CA interna) |
+| Uptime Kuma | `https://uptime.homelab:8443` | `uptime-kuma:3001` | només LAN (`caddy-local`, `basic_auth`, CA interna) |
+| AdGuard Home | `https://adguard.homelab:8443` | `adguard:3000` | només LAN (`caddy-local`, login propi, CA interna) |
 | AdGuard DNS | `192.0.2.10:53` | host (Docker) | només LAN (UFW + DOCKER-USER) |
-| Caddy local (panells) | `192.0.2.10:8080` | `caddy-local:8080` | només LAN (UFW + DOCKER-USER) |
+| Caddy local (HTTP redirect / HTTPS) | `192.0.2.10:8080/8443` | `caddy-local:8080/8443` | només LAN (UFW + DOCKER-USER) |
 
 Qualsevol altra ruta del domini públic retorna 404. Els panells
-`*.homelab:8080` requereixen que aquests noms resolguin a `LAN_IP` a la xarxa
+`*.homelab:8443` requereixen que aquests noms resolguin a `LAN_IP` a la xarxa
 local (reescriptura DNS a AdGuard Home; no editis `/etc/hosts`). CaptionIt ja
 no es serveix per HTTP a la LAN: `captionit.homelab:8080` només redirigeix a la
 ruta pública HTTPS. Per a accés remot cal túnels SSH o VPN, que no formen part

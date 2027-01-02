@@ -6,7 +6,7 @@
 # AdGuard Home, Uptime Kuma i Homepage no es publiquen aquí; Jellyfin només
 # exposa la seva API/stream a /music/ i la UI web queda restringida a LAN.
 # Els panells i la UI local viuen a proxy/Caddyfile.local (caddy-local,
-# enllaçat només a LAN_IP:8080). CaptionIt només hi té una redirecció HTTPS.
+# enllaçat només a LAN_IP:8080/8443). CaptionIt només hi té una redirecció HTTPS.
 # Els dominis de clients viuen com a fitxers independents a sites/*.caddy.
 
 {
@@ -49,7 +49,7 @@
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	}
 }
 

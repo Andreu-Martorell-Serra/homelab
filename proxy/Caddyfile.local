@@ -1,18 +1,18 @@
 # Caddyfile del proxy NOMÉS LAN (contenidor caddy-local).
-# Escolta només a LAN_IP:8080 (binding de compose/proxy.yml) i no obté
-# certificats públics: HTTP a la xarxa local, sense exposició a Internet.
+# HTTP només redirigeix a HTTPS; els dos ports s'enllacen a LAN_IP a
+# compose/proxy.yml. Caddy emet certificats amb la seva CA interna.
 #
 # Noms locals (cal resolució DNS a LAN_IP; vegeu docs/install.md):
-#   http://adguard.homelab:8080    -> AdGuard Home (login propi)
-#   http://uptime.homelab:8080     -> Uptime Kuma (basic_auth + login propi)
-#   http://home.homelab:8080       -> Homepage (basic_auth)
-#   http://jellyfin.homelab:8080   -> Jellyfin (accés complet només LAN)
-#   http://barcodes.homelab:8080   -> Barcodes (ruta pública adaptada)
+#   https://adguard.homelab:8443    -> AdGuard Home (login propi)
+#   https://uptime.homelab:8443     -> Uptime Kuma (basic_auth + login propi)
+#   https://home.homelab:8443       -> Homepage (basic_auth)
+#   https://jellyfin.homelab:8443   -> Jellyfin (accés complet només LAN)
+#   https://barcodes.homelab:8443  -> Barcodes (ruta pública adaptada)
 #   http://captionit.homelab:8080  -> redirecció 308 a la ruta pública HTTPS
 #
 # Els panells mai no es publiquen al domini públic ni al router. CaptionIt
 # viu a la ruta pública /captionit/ amb cookie Secure; la ruta LAN només
-# redirigeix per evitar cookies insegures sobre HTTP.
+# redirigeix a HTTPS.
 
 {
 	auto_https off
@@ -47,6 +47,7 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
 	}
 }
 
@@ -58,6 +59,13 @@
 http://adguard.homelab:8080 {
 	import local_headers
 	import log_local
+	redir https://adguard.homelab:8443{uri} 308
+}
+
+https://adguard.homelab:8443 {
+	import local_headers
+	import log_local
+	tls internal
 	encode zstd gzip
 	reverse_proxy adguard:3000
 }
@@ -66,6 +74,13 @@ http://adguard.homelab:8080 {
 http://uptime.homelab:8080 {
 	import local_headers
 	import log_local
+	redir https://uptime.homelab:8443{uri} 308
+}
+
+https://uptime.homelab:8443 {
+	import local_headers
+	import log_local
+	tls internal
 
 	basic_auth {
 		{$UPTIME_KUMA_BASIC_AUTH_USER} {$UPTIME_KUMA_BASIC_AUTH_HASH}
@@ -82,6 +97,13 @@ http://uptime.homelab:8080 {
 http://home.homelab:8080 {
 	import local_headers
 	import log_local
+	redir https://home.homelab:8443{uri} 308
+}
+
+https://home.homelab:8443 {
+	import local_headers
+	import log_local
+	tls internal
 
 	header {
 		Cache-Control "no-store, no-cache, must-revalidate"
@@ -104,6 +126,13 @@ http://home.homelab:8080 {
 http://jellyfin.homelab:8080 {
 	import local_headers
 	import log_local
+	redir https://jellyfin.homelab:8443{uri} 308
+}
+
+https://jellyfin.homelab:8443 {
+	import local_headers
+	import log_local
+	tls internal
 
 	redir / /music/web/ 302
 	@legacy_web path /web /web/*
@@ -131,7 +160,13 @@ http://jellyfin.homelab:8080 {
 http://barcodes.homelab:8080 {
 	import local_headers
 	import log_local
+	redir https://barcodes.homelab:8443{uri} 308
+}
 
+https://barcodes.homelab:8443 {
+	import local_headers
+	import log_local
+	tls internal
 	handle_path /barcodes/* {
 		reverse_proxy barcodes:8080
 	}
@@ -150,7 +185,7 @@ http://captionit.homelab:8080 {
 	redir https://{$DOMAIN}/captionit/ 308
 }
 
-# Qualsevol altre Host al port local: 404.
+# Qualsevol altre Host al port HTTP local: 404.
 http://:8080 {
 	import local_headers
 	import log_local

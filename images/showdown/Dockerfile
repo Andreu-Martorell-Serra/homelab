@@ -29,6 +29,8 @@ RUN git init \
         'overrides.minimatch=3.1.5' \
         'overrides.mocha.minimatch=9.0.9' \
         'overrides.tar-fs=2.1.6' \
+        'overrides.@tootallnate/once=2.0.1' \
+        'overrides.uuid=11.1.1' \
     && cp /tmp/showdown-package-lock.json package-lock.json \
     && npm ci --omit=dev \
     && npm run build \

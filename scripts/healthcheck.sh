@@ -114,14 +114,19 @@ if ufw status 2>/dev/null | grep -q "Status: active"; then
     else
         warn "No s'ha trobat regla UFW de 8080 LAN (executa scripts/apply-ufw.sh)"
     fi
+    if ufw status 2>/dev/null | grep -qE '8443/tcp.*ALLOW'; then
+        ok "UFW permet 8443/tcp (només LAN)"
+    else
+        warn "No s'ha trobat regla UFW de 8443 LAN (executa scripts/apply-ufw.sh)"
+    fi
 else
     fail "UFW no actiu o no accessible (sudo)"
 fi
 
-# DOCKER-USER (AdGuard 53 i caddy-local 8080 només LAN)
+# DOCKER-USER (AdGuard 53 i caddy-local 8080/8443 només LAN)
 if command -v iptables >/dev/null 2>&1; then
     if iptables -C DOCKER-USER -j HOMELAB-DOCKER-USER 2>/dev/null; then
-        ok "Regles DOCKER-USER actives (53 i 8080 només LAN)"
+        ok "Regles DOCKER-USER actives (53, 8080 i 8443 només LAN)"
     else
         warn "Regles DOCKER-USER no actives (executa scripts/apply-docker-user.sh)"
     fi
@@ -194,11 +199,17 @@ if [[ "$(docker inspect -f '{{.State.Running}}' homelab-caddy-local 2>/dev/null 
     else
         fail "Caddyfile.local invàlid"
     fi
-    local_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "http://${LAN_IP}:8080/" 2>/dev/null || true)"
-    if [[ -n "$LAN_IP" && "$local_code" == "404" ]]; then
-        ok "caddy-local escolta a ${LAN_IP}:8080"
+    local_ca="${STATE_DIR}/caddy-local/data/caddy/pki/authorities/local/root.crt"
+    local_code=""
+    if [[ -n "$LAN_IP" && -f "$local_ca" ]]; then
+        local_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
+            --cacert "$local_ca" --resolve "home.homelab:8443:${LAN_IP}" \
+            https://home.homelab:8443/ 2>/dev/null || true)"
+    fi
+    if [[ "$local_code" == "401" ]]; then
+        ok "caddy-local HTTPS i Basic Auth vàlids a ${LAN_IP}:8443"
     else
-        warn "No s'ha pogut comprovar caddy-local a ${LAN_IP:-?}:8080 (HTTP ${local_code:-?})"
+        fail "caddy-local HTTPS/CA/Basic Auth no vàlids a ${LAN_IP:-?}:8443 (HTTP ${local_code:-?})"
     fi
 else
     warn "caddy-local no corrent; s'omet validació"

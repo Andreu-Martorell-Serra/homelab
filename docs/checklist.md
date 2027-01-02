@@ -41,6 +41,8 @@ d'usuari, dominis o informació del NAS.
 - [ ] Prova les rutes HTTPS configurades i comprova la renovació dels
       certificats TLS.
 - [ ] Els panells locals només són accessibles des de la xarxa local.
+- [ ] Els clients LAN confien en la CA interna de Caddy i els panells locals
+      es carreguen per HTTPS a `:8443` amb validació TLS activa.
 - [ ] Els monitors i les notificacions d'Uptime Kuma reflecteixen l'estat real.
 - [ ] Si Pokémon Showdown està activat, el subdomini configurat resol a Caddy,
       WebSockets funcionen i el perfil PostgreSQL s'activa només si es volen

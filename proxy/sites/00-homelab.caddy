@@ -118,7 +118,7 @@
 	}
 
 	# --- Jellyfin ---
-	# L'administració completa es fa des de jellyfin.homelab:8080 (caddy-local).
+	# L'administració completa es fa des de jellyfin.homelab:8443 (caddy-local).
 	# Les rutes administratives seleccionades es bloquegen fora de la LAN;
 	# l'UI i l'API continuen disponibles per als comptes normals.
 	# Jellyfin té Base URL /music: es conserva el prefix en fer el proxy (handle,

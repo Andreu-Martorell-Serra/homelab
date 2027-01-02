@@ -30,7 +30,7 @@ ports a l'host: només és accessible a través dels proxies Caddy.
    ```
 
 5. Obre el panell complet des de la LAN a
-   `http://jellyfin.homelab:8080`. A l'assistent, crea un únic compte
+   `https://jellyfin.homelab:8443`. A l'assistent, crea un únic compte
    administrador i una biblioteca de tipus **Music** que apunti a
    `/media/music`. A **Dashboard → Networking**, configura el base URL com
    `/music` i reinicia Jellyfin. Després valida `/music/health` a la xarxa
@@ -53,7 +53,7 @@ dades d'usuari.
 - Les rutes administratives seleccionades retornen 403 quan la petició no
   prové d'una adreça local. També es bloqueja la UI web pública (`/music/web/`);
   usa Finamp remotament i reserva el panell complet per a
-  `http://jellyfin.homelab:8080`, servit pel Caddy local vinculat a la LAN.
+  `https://jellyfin.homelab:8443`, servit pel Caddy local vinculat a la LAN.
   Crea una reescriptura DNS local de `jellyfin.homelab` a `LAN_IP` a AdGuard
   Home; no afegeixis cap adreça de producció a Git.
 - Una resposta 403 i el rate limit són capes addicionals, no substitueixen
@@ -72,7 +72,7 @@ dades d'usuari.
 ## 3. Homepage, Uptime Kuma i DNS
 
 La plantilla `homepage/config/services.yaml` afegeix Jellyfin a Homepage amb
-l'enllaç LAN `http://jellyfin.homelab:8080`. Després de modificar aquesta
+l'enllaç LAN `https://jellyfin.homelab:8443`. Després de modificar aquesta
 plantilla, copia-la a `${STATE_DIR}/homepage/config/services.yaml` al host
 seguint el procediment de `docs/install.md` i comprova el panell.
 
@@ -107,7 +107,7 @@ Instal·la Finamp només des de les fonts oficials:
 
 A cada client, afegeix el servidor amb l'URL HTTPS completa
 `https://<DOMAIN>/music` i inicia sessió amb el compte no administrador. A la
-LAN també pots obrir la UI web a `http://jellyfin.homelab:8080`. La UI web no
+LAN també pots obrir la UI web a `https://jellyfin.homelab:8443`. La UI web no
 es publica externament; no posis el sufix `/web` ni el port intern `8096` a
 l'URL del servidor Finamp.
 

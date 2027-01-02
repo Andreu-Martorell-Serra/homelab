@@ -24,7 +24,7 @@ accepten `200-299` excepte on s'indiqui una altra resposta.
 | Uptime Kuma (intern) | HTTP | `http://uptime-kuma:3001/dashboard` | `200-299` |
 | AdGuard DNS (LAN) | DNS | consulta `<DOMAIN>` contra `LAN_IP:53` | Resolució correcta |
 | AdGuard TCP 53 (LAN) | Port | `LAN_IP:53` | Port obert |
-| Caddy local (panells LAN) | HTTP | `http://caddy-local:8080/` amb `Host: home.homelab:8080` | `401` (basic_auth actiu) |
+| Caddy local (panells LAN) | HTTP | `http://caddy-local:8080/` amb `Host: home.homelab:8080` | `308` (redirecció obligatòria a HTTPS; desactiva el seguiment de redireccions) |
 | Públic /files/ | HTTP | `https://<DOMAIN>/files/` | `200-299` |
 | Públic /barcodes/ | HTTP | `https://<DOMAIN>/barcodes/` | `200-299` |
 | Públic /drawings/ | HTTP | `https://<DOMAIN>/drawings/` | `200-299` |
@@ -38,9 +38,10 @@ mateixos monitors publicats a la status page i mostra el recompte `18/18`
 
 Els monitors interns de Homepage i de `caddy-local` envien la capçalera
 `Host: home.homelab:8080` perquè els contenidors només accepten aquest host
-i `caddy-local` respon `401` mentre `basic_auth` estigui actiu. El monitor de
+i `caddy-local` respon `308` al port HTTP per exigir TLS. El monitor de
 Homepage comprova el contenidor directament; el de `caddy-local` comprova que
-el proxy local i l'autenticació responen.
+el proxy local redirigeix a HTTPS. `scripts/healthcheck.sh` valida a més el
+certificat amb la CA local i que Homepage respongui `401` sense credencials.
 
 ## Per què hi ha més monitors que contenidors
 

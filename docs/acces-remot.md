@@ -21,15 +21,26 @@ Comprova la connexió i els panells locals:
 ssh homelab 'hostname && uptime'
 ```
 
-- Homepage: `http://home.homelab:8080`
-- Uptime Kuma: `http://uptime.homelab:8080`
-- AdGuard Home: `http://adguard.homelab:8080`
-- Jellyfin (interfície completa): `http://jellyfin.homelab:8080`
+- Homepage: `https://home.homelab:8443`
+- Uptime Kuma: `https://uptime.homelab:8443`
+- AdGuard Home: `https://adguard.homelab:8443`
+- Jellyfin (interfície completa): `https://jellyfin.homelab:8443`
 
 Aquests noms els resol AdGuard Home cap a `LAN_IP` i els serveix
-`caddy-local`; no s'han de reenviar al router els ports `22`, `53` ni `8080`.
-El port `22` només s'obre a la LAN (`LAN_CIDR`) i, si s'instal·la Tailscale,
-per la interfície `tailscale0`.
+`caddy-local`. El port 8080 només redirigeix a HTTPS pel 8443. La CA interna
+de Caddy no és reconeguda automàticament pels dispositius: exporta el certificat
+arrel públic amb `docker cp homelab-caddy-local:/data/caddy/pki/authorities/local/root.crt ./homelab-caddy-root.crt`,
+transfereix-lo de manera segura i instal·la'l com a CA de confiança al
+dispositiu. No copiïs la clau privada de la CA ni desactivis la validació TLS.
+No s'han de reenviar al router els ports `22`, `53`, `8080` ni `8443`. El port
+`22` només s'obre a la LAN (`LAN_CIDR`) i, si s'instal·la Tailscale, per la
+interfície `tailscale0`.
+
+Els panells no ofereixen MFA a través d'aquest proxy: Homepage i Uptime Kuma
+tenen Basic Auth addicional, mentre AdGuard Home i Jellyfin gestionen el seu
+propi login. L'accés administratiu queda limitat per binding a `LAN_IP`, UFW,
+`DOCKER-USER` i l'absència de reenviament al router; tracta la LAN com a xarxa
+de confiança i no donis accés a dispositius no fiables.
 
 ## 2. Tailscale (accés remot)
 
@@ -77,7 +88,7 @@ panells.
 
 - Activa l'autenticació en dos factors al compte de Tailscale i revisa
   periòdicament dispositius i ACL a la consola de Tailscale.
-- No publiquis el port `22`, `53` ni `8080` al router. Tailscale només obre
+- No publiquis el port `22`, `53`, `8080` ni `8443` al router. Tailscale només obre
   SSH per `tailscale0`; els panells i el DNS continuen sent només LAN.
 - Si algun dia cal accedir als panells locals per Tailscale, fes-ho de manera
   explícita amb Tailscale Serve o un subnet router, revisant UFW,

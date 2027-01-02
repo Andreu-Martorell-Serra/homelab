@@ -3,7 +3,7 @@ services:
     # AdGuard Home (DNS + bloqueig de publicitat/telemetria) en mode bridge.
     # Publica 53/tcp i 53/udp NOMÉS a la IP de LAN (${LAN_IP}); el panell web
     # (3000) no es publica mai: només s'hi arriba per caddy-local, només LAN
-    # (http://adguard.homelab:8080), o des de dins de les xarxes Docker. Cal una regla DOCKER-USER
+    # (https://adguard.homelab:8443), o des de dins de les xarxes Docker. Cal una regla DOCKER-USER
     # (scripts/apply-ufw.sh) perquè Docker pot saltar-se UFW en ports publicats.
     image: adguard/adguardhome:v1.0.2
     container_name: homelab-adguard

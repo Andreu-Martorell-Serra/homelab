@@ -109,7 +109,7 @@ services:
 
   homepage:
     # Panell d'inici. No té login propi: el protegeix caddy-local amb basic_auth
-    # (només LAN, http://home.homelab:8080).
+    # (només LAN, https://home.homelab:8443; CA interna de Caddy).
     image: ghcr.io/gethomepage/homepage:v2.10.0
     container_name: homelab-homepage
     profiles: ["monitoring"]
@@ -137,7 +137,7 @@ services:
       # Obligatori: Homepage rebutja peticions amb un Host no llistat.
       # home.homelab:8080 és el hostname del caddy-local; localhost/127.0.0.1
       # només per al healthcheck intern del contenidor.
-      HOMEPAGE_ALLOWED_HOSTS: home.homelab:8080,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1
+      HOMEPAGE_ALLOWED_HOSTS: home.homelab:8080,home.homelab:8443,home.homelab,localhost:8080,localhost,127.0.0.1:8080,127.0.0.1
       LOG_TARGETS: stdout
       # Plantilles versionades sense cap secret ni domini hardcodejat:
       # {{HOMEPAGE_VAR_DOMAIN}} per als enllaços públics (/files/, /barcodes/,

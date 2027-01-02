@@ -2,7 +2,7 @@
 # (DOMAIN a .env) i dels prefixos públics: /files/, /barcodes/, /drawings/,
 # /captionit/ i /music/. Els panells locals (AdGuard, Uptime Kuma i Homepage)
 # i la UI web completa de Jellyfin només existeixen a caddy-local
-# (http://*.homelab:8080, només LAN);
+# (https://*.homelab:8443, només LAN; CA interna de Caddy);
 # captionit.homelab:8080 només redirigeix a la ruta pública HTTPS.
 # Els widgets interns parlen directament amb els contenidors per la xarxa
 # 'edge'/'socket_proxy', sense passar per Caddy.
@@ -25,7 +25,7 @@
         server: homelab
         container: homelab-captionit-web
     - Jellyfin:
-        href: "http://jellyfin.homelab:8080/"
+        href: "https://jellyfin.homelab:8443/"
         description: Música self-hosted i administració només LAN
         server: homelab
         container: homelab-jellyfin
@@ -47,7 +47,7 @@
           username: "{{HOMEPAGE_VAR_FILEBROWSER_USER}}"
           password: "{{HOMEPAGE_VAR_FILEBROWSER_PASSWORD}}"
     - AdGuard Home:
-        href: "http://adguard.homelab:8080/"
+        href: "https://adguard.homelab:8443/"
         description: DNS i bloqueig de publicitat (només LAN)
         server: homelab
         container: homelab-adguard
@@ -58,7 +58,7 @@
           password: "{{HOMEPAGE_VAR_ADGUARD_PASSWORD}}"
 - Monitoratge:
     - Uptime Kuma:
-        href: "http://uptime.homelab:8080/"
+        href: "https://uptime.homelab:8443/"
         description: Estat dels serveis i alertes (només LAN)
         server: homelab
         container: homelab-uptime-kuma
@@ -67,7 +67,7 @@
           url: http://uptime-kuma:3001
           slug: "{{HOMEPAGE_VAR_UPTIME_KUMA_SLUG}}"
     - Homepage:
-        href: "http://home.homelab:8080/"
+        href: "https://home.homelab:8443/"
         description: Aquest panell
         server: homelab
         container: homelab-homepage
