@@ -32,6 +32,12 @@ de Caddy no és reconeguda automàticament pels dispositius: exporta el certific
 arrel públic amb `docker cp homelab-caddy-local:/data/caddy/pki/authorities/local/root.crt ./homelab-caddy-root.crt`,
 transfereix-lo de manera segura i instal·la'l com a CA de confiança al
 dispositiu. No copiïs la clau privada de la CA ni desactivis la validació TLS.
+Abans d'importar-lo, compara'n l'empremta SHA-256 amb la que mostra
+`ssh homelab 'sudo openssl x509 -in /srv/homelab/caddy-local/data/caddy/pki/authorities/local/root.crt -noout -fingerprint -sha256'`.
+A Windows, importa'l al magatzem de l'usuari actual amb
+`certutil.exe -user -addstore Root <fitxer-root.crt>` i torna a obrir el
+navegador. Això evita confiar en certificats diferents dels emesos per la CA
+local verificada.
 No s'han de reenviar al router els ports `22`, `53`, `8080` ni `8443`. El port
 `22` només s'obre a la LAN (`LAN_CIDR`) i, si s'instal·la Tailscale, per la
 interfície `tailscale0`.
