@@ -308,8 +308,11 @@ documentats.
   necessària per contactar el servidor oficial d'autenticació. Caddy serveix
   `https://<SHOWDOWN_DOMAIN>/` i gestiona l'upgrade WebSocket automàticament.
   La llista d'usuaris privilegiats es desa a
-  `${STATE_DIR}/showdown/config/usergroups.csv`, muntada de només lectura al
-  contenidor i inclosa als backups.
+  `${STATE_DIR}/showdown/config/usergroups.csv`. Tot el directori
+  `${STATE_DIR}/showdown/config` es munta amb escriptura perquè Showdown hi
+  desa fitxers mutables dels connectors (com `avatars.json` i la configuració
+  de les sales); la resta del sistema de fitxers del contenidor continua en
+  només lectura. El directori s'inclou als backups.
   El build fa servir `images/showdown/package-lock.json` i overrides controlats
   al Dockerfile; després dels canvis cal revisar `npm audit --omit=dev` sobre
   la imatge de producció abans de moure el commit upstream.
